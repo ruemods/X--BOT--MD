@@ -111,7 +111,7 @@ console.log(`Running on platform: ${PLATFORMCHECK}`);
 let server = null;
 const SHOULD_BIND_PORT = Boolean(
     process.env.PORT ||
-    ["KOYEB", "RENDER", "HEROKU", "RAILWAY", "FLY_IO", "DIGITALOCEAN"].includes(PLATFORMCHECK)
+    ["KOYEB", "RENDER", "HEROKU", "RAILWAY", "FLY_IO", "DIGITALOCEAN", "DOCKER"].includes(PLATFORMCHECK)
 );
 
 // Keep-alive HTTP server for cloud/container platforms

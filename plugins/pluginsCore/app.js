@@ -1,158 +1,676 @@
 const config = require("../../config");
 const { default: axios } = require("axios");
 const simpleGit = require("simple-git");
-const git = simpleGit();
 const { exec } = require("child_process");
 const fs = require("fs");
+const path = require("path");
 const { detectPlatform } = require("./utils");
 
-class appClient {
-  constructor() {
-    this.platform = detectPlatform();
+const LOCAL_ENV_PLATFORMS = new Set(["VPS", "TERMUX", "LINUX", "CODESPACES", "REPLIT", "CODESANDBOX", "AWS"]);
+const CLOUD_CONTAINER_PLATFORMS = new Set(["DOCKER", "RAILWAY", "FLY_IO", "DIGITALOCEAN"]);
 
-    this.koyeb = axios.create({
+function sanitizeError(err) {
+  const msg = String(err?.response?.data?.message || err?.message || err || "Unknown error");
+  return msg
+    .replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, "$1***")
+    .replace(/(https?:\/\/)[^:@\s]+:[^@\s]+@/gi, "$1***:***@");
+}
+
+function parseGithubSlug(repoUrl) {
+  if (!repoUrl || typeof repoUrl !== "string") return null;
+  const cleaned = repoUrl.trim().replace(/^git\+/, "").replace(/\.git$/i, "");
+  const match = cleaned.match(/github\.com[:/]([^/\s]+\/[^/\s]+)/i);
+  return match ? match[1] : null;
+}
+
+function compareVersions(latest, current) {
+  const toParts = (v) => String(v || "0.0.0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+  const a = toParts(latest);
+  const b = toParts(current);
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i++) {
+    const diff = (a[i] || 0) - (b[i] || 0);
+    if (diff !== 0) return diff > 0 ? 1 : -1;
+  }
+  return 0;
+}
+
+class appClient {
+  constructor(options = {}) {
+    this.cwd = options.cwd || path.resolve(__dirname, "../..");
+    this.env = options.env || process.env;
+    this.fs = options.fs || fs;
+    this.exec = options.exec || exec;
+    this.http = options.http || axios;
+    this.platform = options.platform || detectPlatform(this.env);
+    this.git = options.git || simpleGit({ baseDir: this.cwd });
+    this.config = options.config || config;
+
+    this.koyeb = options.koyeb || axios.create({
       baseURL: "https://app.koyeb.com/v1",
+      timeout: 15000,
       headers: {
         "Content-Type": "application/json;charset=UTF-8",
-        Authorization: `Bearer ${config.KOYEB_API_KEY}`,
+        Authorization: `Bearer ${this.config.KOYEB_API_KEY || ""}`,
       },
     });
 
-    this.render = axios.create({
+    this.render = options.render || axios.create({
       baseURL: "https://api.render.com/v1",
-      headers: { Authorization: `Bearer ${config.RENDER_API_KEY}` },
+      timeout: 15000,
+      headers: { Authorization: `Bearer ${this.config.RENDER_API_KEY || ""}` },
     });
 
-    this.heroku = axios.create({
-      baseURL: `https://api.heroku.com/apps/${config.HEROKU_APP_NAME}`,
+    this.heroku = options.heroku || axios.create({
+      baseURL: `https://api.heroku.com/apps/${this.config.HEROKU_APP_NAME || ""}`,
+      timeout: 15000,
       headers: {
-        Authorization: `Bearer ${config.HEROKU_API_KEY}`,
+        Authorization: `Bearer ${this.config.HEROKU_API_KEY || ""}`,
         Accept: "application/vnd.heroku+json; version=3",
         "Content-Type": "application/json",
       },
     });
   }
 
+  getEnvFilePath() {
+    return path.join(this.cwd, "config.env");
+  }
+
+  readPackageMeta() {
+    try {
+      const pkgPath = path.join(this.cwd, "package.json");
+      const pkg = JSON.parse(this.fs.readFileSync(pkgPath, "utf8"));
+      return {
+        version: pkg.version || this.config.VERSION || "4.0.0",
+        repoSlug: parseGithubSlug(pkg.repository?.url || pkg.repository),
+      };
+    } catch {
+      return {
+        version: this.config.VERSION || "4.0.0",
+        repoSlug: null,
+      };
+    }
+  }
+
+  isDirectoryWritable() {
+    try {
+      this.fs.accessSync(this.cwd, fs.constants.W_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  hasPm2Supervisor() {
+    return this.env.pm_id !== undefined || this.env.PM2_HOME !== undefined;
+  }
+
+  async runCommand(cmd, timeoutMs = 180000) {
+    return new Promise((resolve, reject) => {
+      this.exec(cmd, { cwd: this.cwd, timeout: timeoutMs }, (err, stdout, stderr) => {
+        if (err) return reject(new Error(stderr || err.message));
+        resolve({ stdout, stderr });
+      });
+    });
+  }
+
+  async getGitBranchAndRemote() {
+    let branch = "main";
+    try {
+      const b = String(await this.git.revparse(["--abbrev-ref", "HEAD"])).trim();
+      if (b && b !== "HEAD") branch = b;
+    } catch {}
+
+    let remoteName = "origin";
+    let repoSlug = null;
+    try {
+      const remotes = await this.git.getRemotes(true);
+      const chosen = remotes.find((r) => r.name === "origin") || remotes[0];
+      if (chosen) {
+        remoteName = chosen.name;
+        repoSlug = parseGithubSlug(chosen.refs?.fetch || chosen.refs?.push);
+      }
+    } catch {}
+
+    return { branch, remoteName, repoSlug };
+  }
+
+  async checkForUpdates() {
+    const pkgMeta = this.readPackageMeta();
+    const currentVersion = pkgMeta.version;
+
+    try {
+      const isRepo = await this.git.checkIsRepo().catch(() => false);
+      if (isRepo) {
+        const { branch, remoteName, repoSlug } = await this.getGitBranchAndRemote();
+        await this.git.fetch(remoteName, branch);
+
+        let currentCommit = "";
+        let latestCommit = "";
+        try {
+          currentCommit = String(await this.git.revparse(["--short", "HEAD"])).trim();
+          latestCommit = String(await this.git.revparse(["--short", `${remoteName}/${branch}`])).trim();
+        } catch {}
+
+        let logResult;
+        try {
+          logResult = await this.git.log([`HEAD..${remoteName}/${branch}`]);
+        } catch {
+          logResult = await this.git.log([`${branch}..${remoteName}/${branch}`]);
+        }
+
+        let latestVersion = currentVersion;
+        if (logResult.total > 0) {
+          try {
+            const remotePkgRaw = await this.git.show([`${remoteName}/${branch}:package.json`]);
+            latestVersion = JSON.parse(remotePkgRaw).version || currentVersion;
+          } catch {}
+        }
+
+        return {
+          ok: true,
+          source: "git",
+          hasGitRepo: true,
+          platform: this.platform,
+          upToDate: logResult.total === 0,
+          branch,
+          remoteName,
+          repoSlug: repoSlug || pkgMeta.repoSlug,
+          currentVersion,
+          latestVersion,
+          currentCommit,
+          latestCommit,
+          commits: logResult.all || [],
+        };
+      }
+
+      // Non-git environment (e.g. Docker containers on Koyeb/Render without .git)
+      const slug = pkgMeta.repoSlug;
+      if (!slug) {
+        return {
+          ok: false,
+          hasGitRepo: false,
+          platform: this.platform,
+          currentVersion,
+          error: "No .git repository or GitHub repository URL found to check for updates.",
+        };
+      }
+
+      const headers = { "User-Agent": "X-BOT-MD-Updater" };
+      const [commitsRes, pkgRes] = await Promise.all([
+        this.http.get(`https://api.github.com/repos/${slug}/commits?per_page=5`, { timeout: 10000, headers }),
+        this.http.get(`https://raw.githubusercontent.com/${slug}/main/package.json`, { timeout: 10000, headers }).catch(() => null),
+      ]);
+
+      const remoteCommits = Array.isArray(commitsRes.data) ? commitsRes.data : [];
+      const latestVersion = pkgRes?.data?.version || currentVersion;
+      const hasNewerVersion = compareVersions(latestVersion, currentVersion) > 0;
+      const latestSha = remoteCommits[0]?.sha ? remoteCommits[0].sha.slice(0, 7) : "";
+      const mappedCommits = remoteCommits.map((c) => ({
+        hash: (c.sha || "").slice(0, 7),
+        message: String(c.commit?.message || "").split("\n")[0],
+        date: String(c.commit?.author?.date || ""),
+      }));
+
+      return {
+        ok: true,
+        source: "github-api",
+        hasGitRepo: false,
+        platform: this.platform,
+        upToDate: !hasNewerVersion,
+        branch: "main",
+        repoSlug: slug,
+        currentVersion,
+        latestVersion,
+        currentCommit: "",
+        latestCommit: latestSha,
+        commits: hasNewerVersion ? mappedCommits : [],
+      };
+    } catch (err) {
+      console.error(`[UpdateCheck:${this.platform}] Failed:`, err?.message || err);
+      return {
+        ok: false,
+        platform: this.platform,
+        currentVersion,
+        error: `Unable to check for updates from GitHub (${sanitizeError(err)}).`,
+      };
+    }
+  }
+
   async getAppData() {
     switch (this.platform) {
       case "KOYEB": {
+        if (!this.config.KOYEB_API_KEY) return false;
+        const serviceId = this.env.KOYEB_SERVICE_ID;
+        const serviceName = this.config.KOYEB_SERVICE_NAME || this.env.KOYEB_SERVICE_NAME;
+        if (!serviceId && !serviceName) return false;
         const response = await this.koyeb.get("/services");
-        return response.data.services.find((app) => app.name === config.KOYEB_SERVICE_NAME) || false;
+        const services = response?.data?.services || [];
+        return (
+          services.find((app) => (serviceId && app.id === serviceId) || (serviceName && app.name === serviceName)) ||
+          false
+        );
       }
       case "RENDER": {
+        if (!this.config.RENDER_API_KEY) return false;
+        const serviceId = this.env.RENDER_SERVICE_ID;
+        const serviceName = this.config.RENDER_APP_NAME || this.env.RENDER_SERVICE_NAME;
+        if (!serviceId && !serviceName) return false;
         const response = await this.render.get("/services");
-        const appData = response.data.find((app) => app.service.name === config.RENDER_APP_NAME);
-        return appData
+        const services = Array.isArray(response?.data) ? response.data : [];
+        const appData = services.find(
+          (item) =>
+            (serviceId && item.service?.id === serviceId) ||
+            (serviceName && item.service?.name === serviceName)
+        );
+        return appData?.service
           ? {
               id: appData.service.id,
               name: appData.service.name,
-              region: appData.service.serviceDetails.region,
-              runtime: appData.service.serviceDetails.runtime,
+              region: appData.service.serviceDetails?.region,
+              runtime: appData.service.serviceDetails?.runtime,
             }
           : false;
       }
       default:
-        console.log("Unsupported platform.", this.platform);
         return false;
     }
   }
 
   async deploymentInfo() {
-    switch (this.platform) {
-      case "KOYEB": {
-        const app = await this.getAppData();
-        const { data } = await this.koyeb.get(`/deployments?service_id/${app.id}`);
-        return data.deployments[0]?.status || false;
+    try {
+      switch (this.platform) {
+        case "KOYEB": {
+          const app = await this.getAppData();
+          if (!app?.id) return false;
+          const { data } = await this.koyeb.get(`/deployments?service_id=${encodeURIComponent(app.id)}`);
+          return data?.deployments?.[0]?.status || false;
+        }
+        case "RENDER": {
+          const app = await this.getAppData();
+          if (!app?.id) return false;
+          const { data } = await this.render.get(`/services/${app.id}/deploys?limit=1`);
+          return data?.[0]?.deploy?.status || false;
+        }
+        default:
+          return false;
       }
-      case "RENDER":
-        return false;
-      default:
-        console.log("Unsupported platform.", this.platform);
-        return false;
+    } catch (err) {
+      console.error(`[deploymentInfo:${this.platform}]`, sanitizeError(err));
+      return false;
+    }
+  }
+
+  async applyLocalGitUpdate(checkResult) {
+    const isRepo = checkResult?.hasGitRepo ?? (await this.git.checkIsRepo().catch(() => false));
+    if (!isRepo) {
+      return {
+        ok: false,
+        updated: false,
+        restarting: false,
+        platform: this.platform,
+        message:
+          `*_Automatic update unavailable (${this.platform})_*\n\n` +
+          `_This folder is not a Git repository (no .git directory)._\n` +
+          `*Manual update:*\n` +
+          `1. Clone via \`git clone <repo-url>\`\n` +
+          `2. Run \`npm install --legacy-peer-deps\`\n` +
+          `3. Restart the bot.`,
+      };
+    }
+
+    if (!this.isDirectoryWritable()) {
+      return {
+        ok: false,
+        updated: false,
+        restarting: false,
+        platform: this.platform,
+        message:
+          `*_Update failed (${this.platform})_*\n\n` +
+          `_The bot directory is read-only and cannot modify source files._`,
+      };
+    }
+
+    const { branch, remoteName } = await this.getGitBranchAndRemote();
+    const oldHead = await this.git.revparse(["HEAD"]).catch(() => "");
+    let stashed = false;
+
+    try {
+      const status = await this.git.status();
+      if (status.files && status.files.length > 0) {
+        await this.git.stash(["push", "-m", "xbotmd-auto-update"]);
+        stashed = true;
+      }
+
+      await this.git.pull(remoteName, branch);
+
+      if (stashed) {
+        try {
+          await this.git.stash(["pop"]);
+        } catch (stashErr) {
+          console.warn("[Update] Stash pop conflict:", sanitizeError(stashErr));
+        }
+      }
+
+      let pkgChanged = false;
+      if (oldHead) {
+        const diffSummary = await this.git.diff(["--name-only", oldHead, "HEAD"]).catch(() => "");
+        pkgChanged = diffSummary.split("\n").some((f) => f.trim() === "package.json");
+      }
+
+      if (pkgChanged) {
+        try {
+          await this.runCommand("npm install --legacy-peer-deps --no-audit --no-fund");
+        } catch (npmErr) {
+          return {
+            ok: false,
+            updated: true,
+            restarting: false,
+            platform: this.platform,
+            error: sanitizeError(npmErr),
+            message:
+              `*_Code pulled on ${this.platform}, but dependency installation failed:_*\n` +
+              `\`\`\`${sanitizeError(npmErr)}\`\`\`\n` +
+              `_Run \`npm install --legacy-peer-deps\` manually and restart the bot._`,
+          };
+        }
+      }
+
+      const newHead = await this.git.revparse(["--short", "HEAD"]).catch(() => "");
+      const managedByPm2 = this.hasPm2Supervisor();
+
+      if (this.platform === "TERMUX" && !managedByPm2) {
+        return {
+          ok: true,
+          updated: true,
+          restarting: false,
+          platform: this.platform,
+          newCommit: newHead,
+          message:
+            `*_Bot updated successfully on Termux!_* (${newHead || "latest"})\n\n` +
+            `_Please restart the bot in Termux to apply changes:_\n` +
+            `_Press \`Ctrl+C\`, then run \`npm start\` or \`node index.js\`._`,
+        };
+      }
+
+      return {
+        ok: true,
+        updated: true,
+        restarting: true,
+        platform: this.platform,
+        newCommit: newHead,
+        message: `*_Bot updated successfully on ${this.platform}!_* (${newHead || "latest"})\n_Restarting bot process..._`,
+      };
+    } catch (err) {
+      if (stashed) {
+        try { await this.git.stash(["pop"]); } catch {}
+      }
+      console.error(`[Update:${this.platform}] Failed:`, sanitizeError(err));
+      return {
+        ok: false,
+        updated: false,
+        restarting: false,
+        platform: this.platform,
+        error: sanitizeError(err),
+        message: `*_Update failed on ${this.platform}:_* ${sanitizeError(err)}`,
+      };
+    }
+  }
+
+  async restartProcess() {
+    if (this.hasPm2Supervisor()) {
+      setTimeout(() => process.exit(0), 1000);
+      return true;
+    }
+    try {
+      await this.runCommand("pm2 restart X-BOT-MD", 15000);
+      return true;
+    } catch {
+      setTimeout(() => process.exit(0), 1000);
+      return true;
+    }
+  }
+
+  async applyUpdate(checkResult = null) {
+    switch (this.platform) {
+      case "TERMUX":
+      case "VPS":
+      case "LINUX":
+      case "CODESPACES":
+      case "REPLIT":
+      case "CODESANDBOX":
+      case "AWS":
+        return await this.applyLocalGitUpdate(checkResult);
+
+      case "KOYEB": {
+        if (!this.config.KOYEB_API_KEY || (!this.config.KOYEB_SERVICE_NAME && !this.env.KOYEB_SERVICE_NAME && !this.env.KOYEB_SERVICE_ID)) {
+          return {
+            ok: false,
+            updated: false,
+            restarting: false,
+            platform: "KOYEB",
+            message:
+              `*_Cloud redeploy required on Koyeb_*\n\n` +
+              `_Modifying files inside a running Koyeb container does not persist, and automatic redeploy is not configured (missing \`KOYEB_API_KEY\` or \`KOYEB_SERVICE_NAME\`)._\n\n` +
+              `*How to update on Koyeb:*\n` +
+              `1. Sync/push the latest commits to your connected GitHub repository.\n` +
+              `2. Open Koyeb Dashboard -> your service -> click *Redeploy*.\n` +
+              `_(Or set \`KOYEB_API_KEY\` and \`KOYEB_SERVICE_NAME\` to enable one-command redeploys.)_`,
+          };
+        }
+        try {
+          const app = await this.getAppData();
+          if (!app?.id) {
+            return {
+              ok: false,
+              updated: false,
+              restarting: false,
+              platform: "KOYEB",
+              message:
+                `*_Koyeb service not found_*\n\n` +
+                `_Verify \`KOYEB_API_KEY\` and \`KOYEB_SERVICE_NAME\`, or trigger *Redeploy* manually in the Koyeb Dashboard._`,
+            };
+          }
+          await this.koyeb.post(`/services/${app.id}/redeploy`, { deployment_group: "prod" });
+          return {
+            ok: true,
+            updated: true,
+            restarting: true,
+            platform: "KOYEB",
+            message:
+              `*_Koyeb cloud redeploy triggered!_*\n\n` +
+              `_Service \`${app.name}\` is rebuilding from your connected Git repository. Note: if you run a personal fork, ensure your fork is synced with upstream first._`,
+          };
+        } catch (err) {
+          console.error("[Update:KOYEB] Redeploy failed:", sanitizeError(err));
+          return {
+            ok: false,
+            updated: false,
+            restarting: false,
+            platform: "KOYEB",
+            error: sanitizeError(err),
+            message: `*_Koyeb redeploy failed:_* ${sanitizeError(err)}\n_Please click *Redeploy* manually in the Koyeb Dashboard._`,
+          };
+        }
+      }
+
+      case "RENDER": {
+        if (!this.config.RENDER_API_KEY || (!this.config.RENDER_APP_NAME && !this.env.RENDER_SERVICE_NAME && !this.env.RENDER_SERVICE_ID)) {
+          return {
+            ok: false,
+            updated: false,
+            restarting: false,
+            platform: "RENDER",
+            message:
+              `*_Cloud redeploy required on Render_*\n\n` +
+              `_Running containers on Render do not persist local file changes, and \`RENDER_API_KEY\` / \`RENDER_APP_NAME\` are not configured._\n\n` +
+              `*How to update on Render:*\n` +
+              `1. Sync/push the latest commits to your connected GitHub repository.\n` +
+              `2. Open Render Dashboard -> *Manual Deploy* -> *Deploy latest commit*.`,
+          };
+        }
+        try {
+          const app = await this.getAppData();
+          if (!app?.id) {
+            return {
+              ok: false,
+              updated: false,
+              restarting: false,
+              platform: "RENDER",
+              message: `*_Render service not found._* _Verify \`RENDER_API_KEY\` and \`RENDER_APP_NAME\`._`,
+            };
+          }
+          const res = await this.render.post(`/services/${app.id}/deploys`, { clearCache: "do_not_clear" });
+          if (res.status >= 200 && res.status < 300) {
+            return {
+              ok: true,
+              updated: true,
+              restarting: true,
+              platform: "RENDER",
+              message: `*_Render deploy triggered for \`${app.name}\`!_*\n_Rebuilding from your connected Git repository..._`,
+            };
+          }
+          throw new Error(`Unexpected status ${res.status}`);
+        } catch (err) {
+          console.error("[Update:RENDER] Deploy failed:", sanitizeError(err));
+          return {
+            ok: false,
+            updated: false,
+            restarting: false,
+            platform: "RENDER",
+            error: sanitizeError(err),
+            message: `*_Render deploy failed:_* ${sanitizeError(err)}`,
+          };
+        }
+      }
+
+      case "HEROKU": {
+        if (!this.config.HEROKU_API_KEY || !this.config.HEROKU_APP_NAME) {
+          return {
+            ok: false,
+            updated: false,
+            restarting: false,
+            platform: "HEROKU",
+            message:
+              `*_Heroku update unavailable_*\n\n` +
+              `_Set \`HEROKU_API_KEY\` and \`HEROKU_APP_NAME\`, or redeploy from your connected GitHub repo in the Heroku Dashboard._`,
+          };
+        }
+        const isRepo = await this.git.checkIsRepo().catch(() => false);
+        if (!isRepo) {
+          return {
+            ok: false,
+            updated: false,
+            restarting: false,
+            platform: "HEROKU",
+            message:
+              `*_Heroku container redeploy required_*\n\n` +
+              `_No \`.git\` directory found inside the running dyno. Sync your GitHub fork and trigger a new deploy from the Heroku Dashboard._`,
+          };
+        }
+        try {
+          const { branch, remoteName } = await this.getGitBranchAndRemote();
+          const { data: app } = await this.http.get(`https://api.heroku.com/apps/${this.config.HEROKU_APP_NAME}`, {
+            headers: {
+              Authorization: `Bearer ${this.config.HEROKU_API_KEY}`,
+              Accept: "application/vnd.heroku+json; version=3",
+            },
+          });
+          await this.git.fetch(remoteName, branch);
+          await this.git.reset(["--hard", `${remoteName}/${branch}`]);
+          const gitUrl = app.git_url.replace("https://", `https://api:${this.config.HEROKU_API_KEY}@`);
+          try { await this.git.addRemote("heroku", gitUrl); } catch {}
+          await this.git.push("heroku", `${branch}:main`, { "--force": null });
+          return {
+            ok: true,
+            updated: true,
+            restarting: true,
+            platform: "HEROKU",
+            message: `*_Heroku update pushed and rebuilding!_*`,
+          };
+        } catch (err) {
+          console.error("[Update:HEROKU] Failed:", sanitizeError(err));
+          return {
+            ok: false,
+            updated: false,
+            restarting: false,
+            platform: "HEROKU",
+            error: sanitizeError(err),
+            message: `*_Heroku update failed:_* ${sanitizeError(err)}`,
+          };
+        }
+      }
+
+      default: {
+        const isContainer = CLOUD_CONTAINER_PLATFORMS.has(this.platform);
+        const isRepo = await this.git.checkIsRepo().catch(() => false);
+        if (isRepo && this.isDirectoryWritable() && !isContainer) {
+          return await this.applyLocalGitUpdate(checkResult);
+        }
+        return {
+          ok: false,
+          updated: false,
+          restarting: false,
+          platform: this.platform,
+          message:
+            `*_Automatic in-place update is not supported on ${this.platform}_*\n\n` +
+            `_Container/managed environments reset local changes on restart._\n\n` +
+            `*How to update:*\n` +
+            `1. Pull or sync the latest code in your Git repository.\n` +
+            `2. Rebuild/redeploy your ${this.platform} service or container image.`,
+        };
+      }
     }
   }
 
   async update() {
-    switch (this.platform) {
-      case "KOYEB":
-        try {
-          const app = await this.getAppData();
-          await this.koyeb.post(`/services/${app.id}/redeploy`, { deployment_group: "prod" });
-          return true;
-        } catch (e) {
-          console.log("Build failed! " + e.message);
-          return false;
-        }
-
-      case "RENDER":
-        try {
-          const app = await this.getAppData();
-          const updateStatus = await this.render.post(`/services/${app.id}/deploys`, { option: "clear" });
-          return updateStatus.status === 201;
-        } catch (e) {
-          console.log("Render update failed! " + e.message);
-          return false;
-        }
-
-      case "VPS":
-        try {
-          await git.fetch();
-          const newCommits = await git.log(["main..origin/main"]);
-          if (newCommits.total > 0) {
-            await git.stash(["save"]);
-            await git.pull("origin", "main");
-            await git.stash(["pop"]);
-            if (newCommits.latest?.message.includes("package.json")) {
-              await new Promise((resolve, reject) => {
-                exec("npm install", (err) => (err ? reject(err) : resolve()));
-              });
-            }
-            return true;
-          }
-          return false;
-        } catch (e) {
-          console.log("VPS update failed! " + e.message);
-          return false;
-        }
-
-      case "HEROKU": {
-        const commits = await git.log(["main..origin/main"]);
-        if (commits.total === 0) return console.log("Bot is up-to-date!");
-        const { data: app } = await axios.get(`https://api.heroku.com/apps/${config.HEROKU_APP_NAME}`, {
-          headers: {
-            Authorization: `Bearer ${config.HEROKU_API_KEY}`,
-            Accept: "application/vnd.heroku+json; version=3",
-          },
-        });
-        git.fetch("upstream", "main");
-        git.reset("hard", ["FETCH_HEAD"]);
-        const gitUrl = app.git_url.replace("https://", "https://api:" + config.HEROKU_API_KEY + "@");
-        try {
-          await git.addRemote("heroku", gitUrl);
-        } catch {}
-        await git.push("heroku", "main");
-        return true;
-      }
-
-      default:
-        console.log("Unsupported platform: ", this.platform);
-        return false;
-    }
+    const res = await this.applyUpdate();
+    return Boolean(res?.ok);
   }
 
   async setVar(key, value) {
+    if (LOCAL_ENV_PLATFORMS.has(this.platform)) {
+      try {
+        const envPath = this.getEnvFilePath();
+        let envFile = "";
+        try {
+          envFile = this.fs.readFileSync(envPath, "utf-8");
+        } catch {}
+        const lines = envFile ? envFile.trim().split("\n") : [];
+        let found = false;
+        for (let i = 0; i < lines.length; i++) {
+          if (lines[i].startsWith(`${key}=`)) {
+            lines[i] = `${key}="${value}"`;
+            found = true;
+            break;
+          }
+        }
+        if (!found) lines.push(`${key}="${value}"`);
+        this.fs.writeFileSync(envPath, lines.join("\n"));
+        if (key === "SESSION" || key === "SESSION_ID") {
+          this.fs.rmSync(path.join(this.cwd, "lib", "session"), { recursive: true, force: true });
+        }
+        setTimeout(() => process.exit(0), 1000).unref?.();
+        return true;
+      } catch (e) {
+        console.error("Failed to set variable:", e.message);
+        return false;
+      }
+    }
+
     switch (this.platform) {
       case "KOYEB": {
         const app = await this.getAppData();
+        if (!app?.id) return false;
         const fetchDeploymentData = await this.koyeb.get(`/deployments/${app.latest_deployment_id}`);
         const deployedRegion = fetchDeploymentData.data.deployment.definition.env
-          .flatMap((item) => item.scopes)
+          .flatMap((item) => item.scopes || [])
           .find((scope) => scope.startsWith("region:"));
         const envVars = fetchDeploymentData.data.deployment.definition.env.map((envVar) =>
           envVar.key === key ? { ...envVar, value } : envVar
         );
         if (!envVars.some((envVar) => envVar.key === key)) {
-          envVars.push({ scopes: [deployedRegion], key, value });
+          envVars.push({ scopes: deployedRegion ? [deployedRegion] : [], key, value });
         }
         const setVariable = await this.koyeb.patch(`/services/${app.id}`, {
           definition: { ...fetchDeploymentData.data.deployment.definition, env: envVars },
@@ -162,6 +680,7 @@ class appClient {
 
       case "RENDER": {
         const app = await this.getAppData();
+        if (!app?.id) return false;
         const getVars = await this.render.get(`/services/${app.id}/env-vars`);
         const envVars = getVars.data.map((env) =>
           env.envVar.key === key ? { ...env.envVar, value } : env.envVar
@@ -174,40 +693,13 @@ class appClient {
         return setVariable.status === 200;
       }
 
-      case "VPS":
-        try {
-          let envFile = "";
-          try {
-            envFile = fs.readFileSync("./config.env", "utf-8");
-          } catch {}
-          const lines = envFile ? envFile.trim().split("\n") : [];
-          let found = false;
-          for (let i = 0; i < lines.length; i++) {
-            if (lines[i].startsWith(`${key}=`)) {
-              lines[i] = `${key}="${value}"`;
-              found = true;
-              break;
-            }
-          }
-          if (!found) lines.push(`${key}="${value}"`);
-          fs.writeFileSync("./config.env", lines.join("\n"));
-          if (key === "SESSION") {
-            fs.rmSync("./lib/session", { recursive: true, force: true });
-          }
-          setTimeout(() => process.exit(0), 1000);
-          return true;
-        } catch (e) {
-          console.error("Failed to set variable:", e.message);
-          return false;
-        }
-
       case "HEROKU": {
-        if (!config.HEROKU_APP_NAME || !config.HEROKU_API_KEY) return false;
+        if (!this.config.HEROKU_APP_NAME || !this.config.HEROKU_API_KEY) return false;
         try {
           await this.heroku.patch("/config-vars", { [key.toUpperCase()]: value });
           return true;
         } catch (error) {
-          console.error("Error setting config var on Heroku:", error.message);
+          console.error("Error setting config var on Heroku:", sanitizeError(error));
           return false;
         }
       }
@@ -219,9 +711,25 @@ class appClient {
   }
 
   async deleteVar(key) {
+    if (LOCAL_ENV_PLATFORMS.has(this.platform)) {
+      try {
+        const envPath = this.getEnvFilePath();
+        const envFile = this.fs.readFileSync(envPath, "utf-8");
+        const lines = envFile.trim().split("\n");
+        const newLines = lines.filter((line) => !line.startsWith(`${key}=`));
+        if (newLines.length === lines.length) return false;
+        this.fs.writeFileSync(envPath, newLines.join("\n"));
+        setTimeout(() => process.exit(0), 1000).unref?.();
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
     switch (this.platform) {
       case "KOYEB": {
         const app = await this.getAppData();
+        if (!app?.id) return false;
         const fetchDeploymentData = await this.koyeb.get(`/deployments/${app.latest_deployment_id}`);
         if (!fetchDeploymentData.data.deployment.definition.env.some((env) => env.key === key)) return false;
         const envVars = fetchDeploymentData.data.deployment.definition.env.filter((envVar) => envVar.key !== key);
@@ -233,6 +741,7 @@ class appClient {
 
       case "RENDER": {
         const app = await this.getAppData();
+        if (!app?.id) return false;
         const getVars = await this.render.get(`/services/${app.id}/env-vars`);
         if (!getVars.data.some((env) => env.envVar.key === key)) return false;
         const envVars = getVars.data
@@ -243,36 +752,13 @@ class appClient {
         return delVariable.status === 200;
       }
 
-      case "VPS":
-        try {
-          const envFile = fs.readFileSync("./config.env", "utf-8");
-          const lines = envFile.trim().split("\n");
-          const newLines = lines.filter((line) => !line.startsWith(`${key}=`));
-          if (newLines.length === lines.length) return false;
-          fs.writeFileSync("./config.env", newLines.join("\n"));
-          setTimeout(() => process.exit(0), 1000);
-          return true;
-        } catch {
-          return false;
-        }
-
       case "HEROKU": {
-        if (!config.HEROKU_APP_NAME || !config.HEROKU_API_KEY) return false;
+        if (!this.config.HEROKU_APP_NAME || !this.config.HEROKU_API_KEY) return false;
         try {
-          await axios.patch(
-            `https://api.heroku.com/apps/${config.HEROKU_APP_NAME}/config-vars`,
-            { [key.toUpperCase()]: null },
-            {
-              headers: {
-                Authorization: `Bearer ${config.HEROKU_API_KEY}`,
-                Accept: "application/vnd.heroku+json; version=3",
-                "Content-Type": "application/json",
-              },
-            }
-          );
+          await this.heroku.patch("/config-vars", { [key.toUpperCase()]: null });
           return true;
         } catch (error) {
-          console.error(`Failed to delete ${key} from Heroku:`, error.message);
+          console.error(`Failed to delete ${key} from Heroku:`, sanitizeError(error));
           return false;
         }
       }
@@ -284,48 +770,49 @@ class appClient {
   }
 
   async getVars() {
+    if (LOCAL_ENV_PLATFORMS.has(this.platform)) {
+      try {
+        const envFile = this.fs.readFileSync(this.getEnvFilePath(), "utf-8");
+        return envFile
+          .trim()
+          .split("\n")
+          .filter(Boolean)
+          .map((line) => {
+            const eq = line.indexOf("=");
+            if (eq === -1) return null;
+            const rawKey = line.slice(0, eq);
+            let value = line.slice(eq + 1).trim();
+            if (value.startsWith('"') && value.endsWith('"')) value = value.slice(1, -1);
+            return { key: rawKey.trim(), value };
+          })
+          .filter(Boolean);
+      } catch {
+        return [];
+      }
+    }
+
     switch (this.platform) {
       case "KOYEB": {
         const app = await this.getAppData();
+        if (!app?.id) return [];
         const fetchDeploymentData = await this.koyeb.get(`/deployments/${app.latest_deployment_id}`);
         return fetchDeploymentData.data.deployment.definition.env.map((item) => ({ key: item.key, value: item.value })) || [];
       }
 
       case "RENDER": {
         const app = await this.getAppData();
+        if (!app?.id) return [];
         const getVars = await this.render.get(`/services/${app.id}/env-vars`);
         return getVars.data.map((env) => ({ key: env.envVar.key, value: env.envVar.value })) || [];
       }
 
-      case "VPS":
-        try {
-          const envFile = fs.readFileSync("./config.env", "utf-8");
-          return envFile
-            .trim()
-            .split("\n")
-            .filter(Boolean)
-            .map((line) => {
-              const [rawKey, rawValue] = line.split("=");
-              let value = rawValue?.trim() || "";
-              if (value.startsWith('"') && value.endsWith('"')) value = value.slice(1, -1);
-              return { key: rawKey.trim(), value };
-            });
-        } catch {
-          return [];
-        }
-
       case "HEROKU": {
-        if (!config.HEROKU_APP_NAME || !config.HEROKU_API_KEY) return [];
+        if (!this.config.HEROKU_APP_NAME || !this.config.HEROKU_API_KEY) return [];
         try {
-          const { data } = await axios.get(`https://api.heroku.com/apps/${config.HEROKU_APP_NAME}/config-vars`, {
-            headers: {
-              Authorization: `Bearer ${config.HEROKU_API_KEY}`,
-              Accept: "application/vnd.heroku+json; version=3",
-            },
-          });
+          const { data } = await this.heroku.get("/config-vars");
           return Object.entries(data).map(([key, value]) => ({ key, value }));
         } catch (error) {
-          console.error("Failed to fetch Heroku config vars:", error.message);
+          console.error("Failed to fetch Heroku config vars:", sanitizeError(error));
           return [];
         }
       }
@@ -338,3 +825,5 @@ class appClient {
 }
 
 module.exports = appClient;
+module.exports.parseGithubSlug = parseGithubSlug;
+module.exports.compareVersions = compareVersions;

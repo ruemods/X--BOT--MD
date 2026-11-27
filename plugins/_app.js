@@ -2,96 +2,146 @@ const {Sparky, setData} = require('../lib');
 const {getString} = require('./pluginsCore');
 const appClient = require('./pluginsCore/app.js');
 const app = new appClient();
-const simpleGit = require('simple-git');
-const git = simpleGit();
-const {exec} = require("child_process");
-const config = require("../config")
+const config = require("../config");
 const lang = getString('app');
 
+function formatPrefix(prefix) {
+    if (!prefix || prefix === "false") return "";
+    return String(prefix).trim()[0] || "";
+}
+
+function formatCommits(commits = []) {
+    if (!Array.isArray(commits) || commits.length === 0) return "";
+    return commits
+        .slice(0, 10)
+        .map((e, i) => {
+            const datePart = e.date ? `\n[${String(e.date).substring(0, 10)}]` : "";
+            return "```" + `${i + 1}. ${e.message}${datePart}\n` + "```";
+        })
+        .join("");
+}
 
 Sparky({
-      name: "update",
-      fromMe: true,
-      desc: "Update",
-      category: "app",
-  },
-  async ( { args, m }) => {
-      await git.fetch();
-      var commits = await git.log(['main' + "..origin/" + 'main']);
-      let message = "*_New updates available!_*\n\n";
-      commits["all"].map((e, i) =>
-          message += "```" + `${i + 1}. ${e.message}\n[${e.date.substring(0, 10)}]\n` + "```"
-      );
+    name: "update",
+    fromMe: true,
+    desc: "Check or apply bot updates",
+    category: "app",
+}, async ({ args, m }) => {
+    const action = String(args || "").trim().toLowerCase();
+    const prefix = formatPrefix(m.prefix || config.HANDLERS);
 
-      if (args) {
-            switch (args) {
-                        case 'now': {
-                              if(commits.total === 0) return await m.reply("```Bot is up-to-date!```");
-                              await m.reply('_*Updating...*_');
-          await app.update();
-            const interval = setInterval(async () => {
-                  const status = await app.deploymentInfo()
-                  if(status === 'STARTING') {
-                        await m.reply("_*Bot updated!*_\n_Restarting..._");
-                        clearInterval(interval);
-                  }
-            }, 5000)
-                              break;
+    if (action && action !== "now" && action !== "check") {
+        return await m.reply(
+            `*_Update Command Usage_*\n\n` +
+            `• _${prefix}update — Check for available updates_\n` +
+            `• _${prefix}update now — Apply available updates_`
+        );
+    }
+
+    try {
+        const check = await app.checkForUpdates();
+
+        if (!check.ok) {
+            return await m.reply(
+                `*_Update check failed (${app.platform})_*\n\n_${check.error || "Unknown error occurred while checking for updates."}_`
+            );
+        }
+
+        if (check.upToDate) {
+            const verInfo = check.currentCommit
+                ? `v${check.currentVersion} (${check.currentCommit})`
+                : `v${check.currentVersion}`;
+            return await m.reply(
+                "```Bot is already up-to-date!```" +
+                `\n\n• _*Platform:* ${app.platform}_\n• _*Current Version:* ${verInfo}_`
+            );
+        }
+
+        const currInfo = check.currentCommit
+            ? `v${check.currentVersion} (${check.currentCommit})`
+            : `v${check.currentVersion}`;
+        const latestInfo = check.latestCommit
+            ? `v${check.latestVersion} (${check.latestCommit})`
+            : `v${check.latestVersion}`;
+
+        let updateSummary =
+            `*_New updates available!_*\n\n` +
+            `• _*Platform:* ${app.platform}_\n` +
+            `• _*Current:* ${currInfo}_\n` +
+            `• _*Latest:* ${latestInfo}_\n\n` +
+            formatCommits(check.commits);
+
+        if (action !== "now") {
+            return await m.reply(
+                updateSummary + `\n_Use '${prefix}update now' to update the bot._`
+            );
+        }
+
+        await m.reply(`_*Updating on ${app.platform}... Please wait.*_`);
+        const result = await app.applyUpdate(check);
+        await m.reply(result.message || "_Update finished._");
+
+        if (result.ok && result.restarting) {
+            if (app.platform === "KOYEB" || app.platform === "RENDER") {
+                let attempts = 0;
+                const timer = setInterval(async () => {
+                    attempts += 1;
+                    try {
+                        const status = await app.deploymentInfo();
+                        if (status && ["STARTING", "BUILD_IN_PROGRESS", "DEPLOYING", "UPDATE_IN_PROGRESS"].includes(String(status).toUpperCase())) {
+                            clearInterval(timer);
+                            await m.reply(`_*Cloud deployment status: ${status}*_`).catch(() => {});
+                            return;
                         }
-            default: {
-                  
+                    } catch {}
+                    if (attempts >= 4) {
+                        clearInterval(timer);
+                    }
+                }, 5000);
+                timer.unref?.();
+            } else {
+                await app.restartProcess();
             }
-            }
-            return;
-      }
-        return await m.reply(commits.total !== 0 ? message + `\n_Use '${m.prefix}update now' to update the bot._` : "```Bot is up-to-date!```");
-  }
-);
+        }
+    } catch (err) {
+        console.error("[Update Command Error]:", err);
+        return await m.reply(`*_Update failed:_* _${err?.message || "Unexpected error"}_`);
+    }
+});
 
 Sparky({
-      name: "platform",
-      fromMe: true,
-      desc: "Show current deployment platform",
-      category: "app",
-  },
-  async ({ m }) => {
-      return await m.reply(`_*Platform Information*_\n\n• _*Server:* ${app.platform}_`);
- });
+    name: "platform",
+    fromMe: true,
+    desc: "Show current deployment platform",
+    category: "app",
+}, async ({ m }) => {
+    return await m.reply(`_*Platform Information*_\n\n• _*Server:* ${app.platform}_`);
+});
 
 Sparky({
-      name: "restart",
-      fromMe: true,
-      desc: lang.RESTART_DESC,
-      category: "app",
-  },
-  async ( {
-        m
-  }) => {
-      await m.reply(lang.RESTARTING);
-      exec("pm2 restart X-BOT-MD", async (error, stdout, stderr) => {
-      if (error) {
-            return await m.reply(`Error: ${error}`);
-      } 
-      return;
-    });
- });
-
+    name: "restart",
+    fromMe: true,
+    desc: lang.RESTART_DESC,
+    category: "app",
+}, async ({ m }) => {
+    await m.reply(lang.RESTARTING);
+    await app.restartProcess();
+});
 
 Sparky({
-		name: "setvar",
-		fromMe: true,
-		desc: lang.SETVAR_DESC,
-		category: "app",
-	},
-	async ({
-		m,
-		args
-	}) => {
-		if (!args) return await m.reply(lang.SETVAR_ALERT.replace("{}", m.prefix));
-		const [key, value] = args.split("=");
-		const setVariable = await app.setVar(key.trim().toUpperCase(), value.trim());
-		return await m.reply(setVariable ? lang.SETVAR_SUCCESS.replace("{}", key.trim().toUpperCase()).replace("{}", value.trim()) : lang.SETVAR_FAILED);
-	});
+    name: "setvar",
+    fromMe: true,
+    desc: lang.SETVAR_DESC,
+    category: "app",
+}, async ({ m, args }) => {
+    if (!args || !args.includes("=")) return await m.reply(lang.SETVAR_ALERT.replace("{}", m.prefix));
+    const idx = args.indexOf("=");
+    const key = args.slice(0, idx).trim().toUpperCase();
+    const value = args.slice(idx + 1).trim();
+    if (!key) return await m.reply(lang.SETVAR_ALERT.replace("{}", m.prefix));
+    const setVariable = await app.setVar(key, value);
+    return await m.reply(setVariable ? lang.SETVAR_SUCCESS.replace("{}", key).replace("{}", value) : lang.SETVAR_FAILED);
+});
 
 
 Sparky({

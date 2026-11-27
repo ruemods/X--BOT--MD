@@ -1,3 +1,5 @@
+const fs = require("fs");
+const os = require("os");
 const { default: axios } = require("axios");
 const config = require("../../config");
 
@@ -108,42 +110,54 @@ function formatItalicMessage(text) {
     .join("\n");
 }
 
-function detectPlatform() {
-  return process.env.PWD?.includes("userland")
-    ? "LINUX"
-    : process.env.PITCHER_API_BASE_URL?.includes("codesandbox")
-    ? "CODESANDBOX"
-    : process.env.REPLIT_USER
-    ? "REPLIT"
-    : process.env.AWS_REGION
-    ? "AWS"
-    : process.env.TERMUX_VERSION
-    ? "TERMUX"
-    : process.env.DYNO
-    ? "HEROKU"
-    : process.env.KOYEB_APP_ID
-    ? "KOYEB"
-    : process.env.GITHUB_SERVER_URL
-    ? "GITHUB"
-    : process.env.RENDER
-    ? "RENDER"
-    : process.env.RAILWAY_SERVICE_NAME
-    ? "RAILWAY"
-    : process.env.VERCEL
-    ? "VERCEL"
-    : process.env.DIGITALOCEAN_APP_NAME
-    ? "DIGITALOCEAN"
-    : process.env.AZURE_HTTP_FUNCTIONS
-    ? "AZURE"
-    : process.env.NETLIFY
-    ? "NETLIFY"
-    : process.env.FLY_IO
-    ? "FLY_IO"
-    : process.env.CF_PAGES
-    ? "CLOUDFLARE"
-    : process.env.SPACE_ID
-    ? "HUGGINGFACE"
-    : "VPS";
+function isDockerEnvironment(env = process.env, existsFn = fs.existsSync, readFn = fs.readFileSync) {
+  if (env.DOCKER === "true" || env.CONTAINER === "docker") return true;
+  try {
+    if (existsFn("/.dockerenv")) return true;
+    if (existsFn("/proc/1/cgroup")) {
+      const cgroup = readFn("/proc/1/cgroup", "utf8");
+      if (/docker|containerd|kubepods|lxc/i.test(cgroup)) return true;
+    }
+  } catch {}
+  return false;
+}
+
+function isTermuxEnvironment(env = process.env, existsFn = fs.existsSync, platform = os.platform()) {
+  if (env.TERMUX_VERSION || env.TERMUX_APP_PID || env.TERMUX__USER_ID) return true;
+  if (env.PREFIX && String(env.PREFIX).includes("com.termux")) return true;
+  if (platform === "android") return true;
+  try {
+    if (existsFn("/data/data/com.termux/files/usr")) return true;
+  } catch {}
+  return false;
+}
+
+function detectPlatform(env = process.env, opts = {}) {
+  const existsFn = opts.existsSync || fs.existsSync;
+  const readFn = opts.readFileSync || fs.readFileSync;
+  const osPlatform = opts.osPlatform || os.platform();
+
+  if (env.DYNO) return "HEROKU";
+  if (env.KOYEB_APP_ID || env.KOYEB_SERVICE_ID || env.KOYEB_PUBLIC_DOMAIN) return "KOYEB";
+  if (env.RENDER || env.RENDER_SERVICE_ID) return "RENDER";
+  if (env.RAILWAY_SERVICE_NAME || env.RAILWAY_ENVIRONMENT || env.RAILWAY_PROJECT_ID) return "RAILWAY";
+  if (env.FLY_APP_NAME || env.FLY_IO) return "FLY_IO";
+  if (env.DIGITALOCEAN_APP_NAME) return "DIGITALOCEAN";
+  if (env.VERCEL) return "VERCEL";
+  if (env.NETLIFY) return "NETLIFY";
+  if (env.CF_PAGES) return "CLOUDFLARE";
+  if (env.SPACE_ID) return "HUGGINGFACE";
+  if (env.AZURE_HTTP_FUNCTIONS) return "AZURE";
+  if (env.REPLIT_USER || env.REPL_ID) return "REPLIT";
+  if (env.PITCHER_API_BASE_URL?.includes("codesandbox") || env.CODESANDBOX_HOST) return "CODESANDBOX";
+  if (env.CODESPACES === "true" || env.GITHUB_CODESPACE_TOKEN) return "CODESPACES";
+  if (env.GITHUB_SERVER_URL && env.GITHUB_ACTIONS) return "GITHUB";
+  if (isTermuxEnvironment(env, existsFn, osPlatform)) return "TERMUX";
+  if (env.PWD?.includes("userland")) return "LINUX";
+  if (env.AWS_REGION && !existsFn("/.dockerenv")) return "AWS";
+  if (isDockerEnvironment(env, existsFn, readFn)) return "DOCKER";
+  if (env.AWS_REGION) return "AWS";
+  return "VPS";
 }
 
 module.exports = {
