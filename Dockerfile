@@ -1,4 +1,4 @@
-FROM node:20-alpine
+FROM node:24-alpine
 
 RUN apk update && \
     apk add --no-cache git ffmpeg curl python3 && \
@@ -7,7 +7,7 @@ RUN apk update && \
 
 WORKDIR /app
 
-COPY package.json .
+COPY package*.json ./
 RUN npm install --legacy-peer-deps
 
 COPY . .

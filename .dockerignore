@@ -1,0 +1,12 @@
+node_modules
+.git
+.github
+lib/session
+session
+config.env
+.env
+media
+cookies.txt
+yt_cookies.txt
+*.log
+.DS_Store

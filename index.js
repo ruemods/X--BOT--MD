@@ -108,17 +108,28 @@ app.get('/health', (req, res) => {
 const PLATFORMCHECK = detectPlatform();
 console.log(`Running on platform: ${PLATFORMCHECK}`);
 
-// Keep-alive HTTP server for cloud platforms (Koyeb/Render/Heroku)
-if (PLATFORMCHECK === "KOYEB" || PLATFORMCHECK === "RENDER" || PLATFORMCHECK === "HEROKU") {
-    const server = http.createServer(app);
-    server.listen(PORT, () => {
+let server = null;
+const SHOULD_BIND_PORT = Boolean(
+    process.env.PORT ||
+    ["KOYEB", "RENDER", "HEROKU", "RAILWAY", "FLY_IO", "DIGITALOCEAN"].includes(PLATFORMCHECK)
+);
+
+// Keep-alive HTTP server for cloud/container platforms
+if (SHOULD_BIND_PORT) {
+    server = http.createServer(app);
+    server.on('error', (err) => {
+        console.warn(`HTTP server warning (${PORT}):`, err.message);
+    });
+    server.listen(PORT, '0.0.0.0', () => {
         console.log(`Connected to Server -- Port: ${PORT}`);
     });
-    cron.schedule('*/5 * * * *', async () => {
-        try {
-            await axios.get(`http://localhost:${PORT}/health`, { timeout: 5000 });
-        } catch (e) { }
-    });
+    if (PLATFORMCHECK === "KOYEB" || PLATFORMCHECK === "RENDER") {
+        cron.schedule('*/5 * * * *', async () => {
+            try {
+                await axios.get(`http://127.0.0.1:${PORT}/health`, { timeout: 5000 });
+            } catch (e) { }
+        });
+    }
 }
 
 // ==========================================
