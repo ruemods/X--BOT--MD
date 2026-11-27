@@ -262,6 +262,31 @@ async function initializePlugins() {
 // ==========================================
 // 5. WhatsApp Connection Lifecycle
 // ==========================================
+async function syncBotSettings() {
+    try {
+        console.log("Syncing bot configuration from database...");
+        const botSettings = await getData("bot");
+        if (botSettings?.DISABLED_COMMANDS?.message) {
+            const dbDisabled = String(botSettings.DISABLED_COMMANDS.message).split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+            dbDisabled.forEach(c => setCommandDisabled(c, true));
+        }
+        if (botSettings?.WORK_TYPE?.message) {
+            config.WORK_TYPE = botSettings.WORK_TYPE.message.toLowerCase().trim();
+        }
+        if (botSettings?.BGMBOT?.message) {
+            config.BGMBOT = botSettings.BGMBOT.message === 'true';
+        }
+        if (botSettings?.BGM_GIST_URL?.message) {
+            config.BGM_GIST_URL = botSettings.BGM_GIST_URL.message;
+        }
+        await initChatbotStates().catch((cbErr) => {
+            console.error("Chatbot states init error:", cbErr.message);
+        });
+    } catch (error) {
+        console.error("Database initialization error:", error.message);
+    }
+}
+
 async function connectWhatsApp() {
     if (!fs.existsSync('./lib/session')) {
         fs.mkdirSync('./lib/session', { recursive: true });
@@ -273,18 +298,25 @@ async function connectWhatsApp() {
                 const parts = config.SESSION_ID.split(':');
                 const gistId = parts[1] || parts[0];
                 const sessionfile = await axios.get(`https://gist.github.com/ESWIN-SPERKY/${gistId}/raw`, { timeout: 15000 });
-                if (sessionfile.data && typeof sessionfile.data === 'object') {
-                    Object.keys(sessionfile.data).forEach((key) => {
-                        fs.writeFileSync(`./lib/session/${key}`, sessionfile.data[key], "utf8");
+                let data = sessionfile.data;
+                if (typeof data === 'string') {
+                    try { data = JSON.parse(data); } catch {}
+                }
+                if (data && typeof data === 'object') {
+                    Object.keys(data).forEach((key) => {
+                        fs.writeFileSync(`./lib/session/${key}`, typeof data[key] === 'string' ? data[key] : JSON.stringify(data[key]), "utf8");
                     });
-                    console.log("Session files restored");
+                    console.log(`Session files restored (${Object.keys(data).length} files)`);
+                } else {
+                    console.error("Session restoration returned invalid format. Check your SESSION_ID.");
                 }
             } catch (e) {
-                // If local session already exists, proceed without failing
-                if (!fs.existsSync('./lib/session/creds.json')) {
-                    console.error('Session restoration error:', e.message);
-                }
+                console.error('Session restoration error:', e.message);
             }
+        }
+
+        if (!fs.existsSync('./lib/session/creds.json')) {
+            console.warn('[Session] No creds.json found. Ensure SESSION_ID is set and valid.');
         }
 
         const { state, saveCreds } = await useMultiFileAuthState('./lib/session');
@@ -294,7 +326,22 @@ async function connectWhatsApp() {
                 lid: state.creds.me.lid
             });
         }
-        const { version } = await fetchLatestBaileysVersion();
+
+        let version;
+        try {
+            const verInfo = await Promise.race([
+                fetchLatestBaileysVersion(),
+                sleep(5000).then(() => null)
+            ]);
+            version = verInfo?.version;
+        } catch (vErr) {
+            console.warn('Could not fetch latest Baileys version, using default:', vErr.message);
+        }
+
+        // Sync database settings before opening socket (bounded timeout so slow DB never stalls connection)
+        await Promise.race([syncBotSettings(), sleep(6000)]);
+        loadAllPlugins();
+
         const isLinked = Boolean(state.creds?.me?.id);
 
         const client = makeWASocket({
@@ -307,7 +354,7 @@ async function connectWhatsApp() {
             syncFullHistory: false,
             shouldSyncHistoryMessage: () => false,
             printQRInTerminal: false,
-            version,
+            ...(version ? { version } : {}),
             logger,
             getMessage: async (key) => {
                 if (!key?.id) return undefined;
@@ -317,7 +364,7 @@ async function connectWhatsApp() {
             cachedGroupMetadata: async (jid) => groupCache.get(jid)
         });
 
-        // Bridge Android companion <status> stanzas so Baileys processes status updates normally
+        // Bridge Android companion <status> stanzas immediately after socket creation
         if (client?.ws?.on && client?.ws?.emit) {
             client.ws.on("CB:status", (node) => {
                 const from = node?.attrs?.from;
@@ -328,34 +375,11 @@ async function connectWhatsApp() {
             });
         }
 
-        // Sync bot settings from database
-        try {
-            console.log("Syncing bot configuration from database...");
-            const botSettings = await getData("bot");
-            if (botSettings?.DISABLED_COMMANDS?.message) {
-                const dbDisabled = String(botSettings.DISABLED_COMMANDS.message).split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
-                dbDisabled.forEach(c => setCommandDisabled(c, true));
+        // Attach connection.update IMMEDIATELY with zero await before it
+        client.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
+            if (qr) {
+                console.warn('[WhatsApp] QR code generated — session is unlinked or expired. Check/update your SESSION_ID.');
             }
-            if (botSettings?.WORK_TYPE?.message) {
-                config.WORK_TYPE = botSettings.WORK_TYPE.message.toLowerCase().trim();
-            }
-            if (botSettings?.BGMBOT?.message) {
-                config.BGMBOT = botSettings.BGMBOT.message === 'true';
-            }
-            if (botSettings?.BGM_GIST_URL?.message) {
-                config.BGM_GIST_URL = botSettings.BGM_GIST_URL.message;
-            }
-            try {
-                await initChatbotStates();
-            } catch (cbErr) {
-                console.error("Chatbot states init error:", cbErr.message);
-            }
-        } catch (error) {
-            console.error("Database initialization error:", error.message);
-        }
-
-        // Connection state updates
-        client.ev.on('connection.update', async ({ connection, lastDisconnect }) => {
             if (connection === 'connecting') {
                 console.log('Connecting to WhatsApp...');
             } else if (connection === 'open') {
@@ -365,9 +389,17 @@ async function connectWhatsApp() {
                         lid: client.user.lid
                     });
                 }
-                await migrateLegacyBotData(mongoose);
+                try {
+                    await Promise.race([migrateLegacyBotData(mongoose), sleep(5000)]);
+                } catch (migErr) {
+                    console.error('Migration check error:', migErr.message);
+                }
                 loadAllPlugins();
-                await initializePlugins();
+                try {
+                    await Promise.race([initializePlugins(), sleep(8000)]);
+                } catch (plugErr) {
+                    console.error('External plugins init error:', plugErr.message);
+                }
                 console.log('Connected to WhatsApp successfully.');
                 initScheduler(client);
                 startUpdateChecker(client);
