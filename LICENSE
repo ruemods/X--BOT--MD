@@ -1,5 +1,38 @@
+================================================================================
+X-BOT-MD — OPEN SOURCE LICENSE & MANDATORY ATTRIBUTION TERMS
+Copyright (c) 2025-2026 Aswin Sparky (https://github.com/Aswin-Sparky)
+Original Repository: https://github.com/Aswin-Sparky/XBOTMD
+================================================================================
+
+This project is free and open-source software licensed under the GNU General
+Public License v3.0 (GPL-3.0), subject to the following Additional Terms under
+Sections 7(b) and 7(c) of the GNU GPLv3:
+
+1. OPEN SOURCE USAGE:
+   Anyone is permitted to fork, clone, use, modify, deploy, and redistribute
+   this software in accordance with the GNU General Public License v3.0 below.
+
+2. MANDATORY CREDIT & ATTRIBUTION (COMPULSORY):
+   - You MUST preserve and clearly display attribution credits to the original
+     developer and first owner, Aswin Sparky (https://github.com/Aswin-Sparky),
+     along with a link to the original repository
+     (https://github.com/Aswin-Sparky/XBOTMD) in all forks, modified versions,
+     redistributions, documentation/READMEs, and deployments.
+   - You MUST NOT remove, obscure, alter, or falsify copyright notices, author
+     credits, or repository attributions, nor misrepresent yourself or any third
+     party as the original author/developer.
+   - All derivative works and redistributed copies must remain open-source
+     under the same GNU GPLv3 license with these attribution terms intact.
+
+3. ENFORCEMENT & TAKEDOWN NOTICE:
+   Any violation of these terms—including copying, forking, re-uploading, or
+   deploying this codebase without giving compulsory credit to Aswin Sparky—
+   immediately terminates all rights granted under this license and will be
+   subject to DMCA / copyright takedown notices and legal enforcement.
+================================================================================
+
                     GNU GENERAL PUBLIC LICENSE
-                       Version 3, 29 June 2007
+                       Version 3, 29 June 2025
 
  Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>
  Everyone is permitted to copy and distribute verbatim copies

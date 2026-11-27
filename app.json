@@ -1,70 +1,105 @@
 {
-  "name": "X-BOT-MD",
-  "version": "3.5.5",
-  "description": "X-BOT-MD – A Simple and Powerful WhatsApp Bot",
-  "logo": "https://i.imgur.com/Q2UNwXR.jpg",
-  "repository": "https://github.com/A-S-W-I-N-S-P-A-R-K-Y/X--BOT--MD",
-  "stack": "container",
-  "env": {
-    "SESSION_ID": {
-      "description": "Paste your WhatsApp Session ID here (Required).",
-      "required": true
-    },
-    "HANDLERS": {
-      "description": "Set a prefix for commands (Example: ., !, #). Default is '.'",
-      "required": false,
-      "value": "."
-    },
-    "SUDO": {
-      "description": "Enter owner numbers with country code (without +), separated by commas for multiple owners. Example: 919876543210,917012345678",
-      "required": true,
-      "value": "917012984396"
-    },
-    "HEROKU_APP_NAME": {
-      "description": "Enter the exact name of your Heroku app (must match the app name you created).",
-      "required": true
-    },
-    "HEROKU_API_KEY": {
-      "description": "Paste your Heroku API Key (Get it from https://dashboard.heroku.com/account).",
-      "required": true
-    },
-    "STICKER_DATA": {
-      "description": "Set the Sticker Pack name and Author name (Format: PackName;AuthorName).",
-      "required": false,
-      "value": "X BOT MD;ASWIN SPARKY"
-    },
-    "BOT_INFO": {
-      "description": "Customize bot menu information (Format: BotName;OwnerName;ImageURL).",
-      "required": false,
-      "value": "X-BOT-MD;ASWIN SPARKY;https://url.aswinsparky.qzz.io/sparky.jpg"
-    },
-    "ALWAYS_ONLINE": {
-      "description": "Set to 'true' to keep bot always online, or 'false' to stay offline until a message is received.",
-      "required": false,
-      "value": "false"
-    },
-    "WORK_TYPE": {
-      "description": "Set bot mode: 'public' to allow everyone to use, 'private' to allow only owner/sudo users.",
-      "required": false,
-      "value": "private"
-    },
-    "AUTO_STATUS_VIEW": {
-      "description": "Set to 'true' to auto-view WhatsApp statuses, or 'false' to disable.",
-      "required": false,
-      "value": "false"
+    "name": "X-BOT-MD",
+    "version": "4.0.0",
+    "description": "X-BOT-MD v4.0.0 — Modular Multi-Device WhatsApp Automation Bot powered by Baileys v7 & MongoDB",
+    "logo": "https://url.aswinsparky.qzz.io/xbotmd.jpg",
+    "repository": "https://github.com/Aswin-Sparky/XBOTMD",
+    "keywords": [
+        "whatsapp-bot",
+        "baileys",
+        "x-bot-md",
+        "nodejs",
+        "mongodb"
+    ],
+    "stack": "container",
+    "env": {
+        "SESSION_ID": {
+            "description": "Paste your WhatsApp Session ID generated from https://xbotsession.aswinsparky.qzz.io (Required).",
+            "required": true
+        },
+        "SUDO": {
+            "description": "Owner/Admin WhatsApp numbers with country code (no +), comma-separated for multiple owners.",
+            "required": true,
+            "value": "917012984396"
+        },
+        "DATABASE_URL": {
+            "description": "Optional custom MongoDB URI. Leave blank to use the built-in default database.",
+            "required": false
+        },
+        "HANDLERS": {
+            "description": "Command prefix (e.g. ., !, #) or 'false' for prefix-less mode.",
+            "required": false,
+            "value": "."
+        },
+        "WORK_TYPE": {
+            "description": "Set bot mode: 'public' (everyone) or 'private' (owner/sudo only).",
+            "required": false,
+            "value": "public"
+        },
+        "LANGUAGE": {
+            "description": "Bot language (english, malayalam, manglish).",
+            "required": false,
+            "value": "english"
+        },
+        "BOT_INFO": {
+            "description": "Bot metadata formatted as BotName;OwnerName;ImageOrVideoURL.",
+            "required": false,
+            "value": "X-BOT-MD;ASWIN SPARKY;https://url.aswinsparky.qzz.io/xbotmd.jpg"
+        },
+        "STICKER_DATA": {
+            "description": "Sticker pack metadata formatted as PackName;AuthorName.",
+            "required": false,
+            "value": "X BOT MD;ASWIN SPARKY"
+        },
+        "AUDIO_DATA": {
+            "description": "Audio metadata formatted as Title;Artist;ThumbnailURL.",
+            "required": false,
+            "value": "X BOT MD;ASWIN SPARKY;https://files.catbox.moe/ttdne9.jpg"
+        },
+        "GROQ_API_KEY": {
+            "description": "Optional Groq API key for AI chatbot commands.",
+            "required": false
+        },
+        "YT_COOKIE": {
+            "description": "Optional YouTube cookies (or path to cookies.txt) to avoid bot-check blocks on cloud IPs.",
+            "required": false
+        },
+        "ALWAYS_ONLINE": {
+            "description": "Set 'true' to keep presence always online.",
+            "required": false,
+            "value": "false"
+        },
+        "AUTO_STATUS_VIEW": {
+            "description": "Set 'true' to automatically view WhatsApp statuses.",
+            "required": false,
+            "value": "true"
+        },
+        "STATUS_REACTION": {
+            "description": "Set 'true' to automatically react to WhatsApp statuses.",
+            "required": false,
+            "value": "false"
+        },
+        "REJECT_CALL": {
+            "description": "Set 'true' to auto-reject incoming calls (ignores SUDO and ALLOWED_CALLS).",
+            "required": false,
+            "value": "true"
+        },
+        "ALLOWED_CALLS": {
+            "description": "Optional extra phone numbers allowed to call without rejection (comma-separated).",
+            "required": false
+        },
+        "AUTODL": {
+            "description": "Set 'true' to auto-download supported media links posted in chats.",
+            "required": false,
+            "value": "false"
+        },
+        "HEROKU_APP_NAME": {
+            "description": "Your Heroku app name (needed if using .setvar / .settings / .restart from chat).",
+            "required": false
+        },
+        "HEROKU_API_KEY": {
+            "description": "Your Heroku API Key from https://dashboard.heroku.com/account (for .setvar / .restart).",
+            "required": false
+        }
     }
-  },
-  "addons": [
-    {
-      "plan": "heroku-postgresql"
-    }
-  ],
-  "buildpacks": [
-    {
-      "url": "heroku/nodejs"
-    },
-    {
-      "url": "https://github.com/jonathanong/heroku-buildpack-ffmpeg-latest.git"
-    }
-  ]
 }

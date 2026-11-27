@@ -1,19 +1,17 @@
 FROM node:20-alpine
 
-RUN apk update && apk add --no-cache git ffmpeg
+RUN apk update && \
+    apk add --no-cache git ffmpeg curl python3 && \
+    curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp && \
+    chmod a+rx /usr/local/bin/yt-dlp
 
-WORKDIR /sparky/xbotmd
+WORKDIR /app
 
-RUN git clone https://github.com/A-S-W-I-N-S-P-A-R-K-Y/X--BOT--MD .
-
-RUN git config --global --add safe.directory /sparky/xbotmd
-
-COPY package.json yarn.lock* ./
-
-RUN yarn install --ignore-engines
+COPY package.json .
+RUN npm install --legacy-peer-deps
 
 COPY . .
 
 EXPOSE 8080
 
-CMD ["yarn", "start"]
+CMD ["npm", "start"]

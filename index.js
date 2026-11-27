@@ -1,1 +1,524 @@
-const ASWINSPARKY_0x2fc2b5=ASWINSPARKY_0x137d;(function(_0x229836,_0x58551e){const _0x43a459=ASWINSPARKY_0x137d,_0x246db5=_0x229836();while(!![]){try{const _0x2632f3=parseInt(_0x43a459(0x127))/0x1+parseInt(_0x43a459(0xb8))/0x2+-parseInt(_0x43a459(0x129))/0x3+parseInt(_0x43a459(0x12a))/0x4+-parseInt(_0x43a459(0xd7))/0x5+-parseInt(_0x43a459(0xc7))/0x6+parseInt(_0x43a459(0xbf))/0x7*(parseInt(_0x43a459(0xd8))/0x8);if(_0x2632f3===_0x58551e)break;else _0x246db5['push'](_0x246db5['shift']());}catch(_0x4f6214){_0x246db5['push'](_0x246db5['shift']());}}}(ASWINSPARKY_0x183d,0x63208));const {Console}=require(ASWINSPARKY_0x2fc2b5(0xa8));function ASWINSPARKY_0x183d(){const _0x3f08d8=['AWS','http','send','*_New\x20updates\x20available\x20for\x20X-BOT-MD_*\x0a\x0a','node-cache','PORT','Connected.','user','./lib','update\x20now\x27\x20to\x20update\x20the\x20bot._','_\x0a_Language:\x20','://','extname','sudo','Whatsapp\x20Channel','READ_MESSAGES','./lib/session','CALL_BLOCK','./plugins/','Detected\x20Deployed\x20URL:','\x0aAuto\x20status\x20save:\x20','Database\x20synced.','simple-git','./plugins','\x0aAuto\x20read\x20messages:\x20','silent','Connected\x20to\x20Server\x20--\x20','SESSION_ID','output','532695qhrcyo','test','983646icIEyK','3008624LptKEx','START_MSG','all','CLOUDFLARE','error','map','DIGITALOCEAN','LINUX','createServer','WORK_TYPE','keys','session\x20created\x20successfully','sendMessage','STATUS_REACTION','VERSION','url','host','@s.whatsapp.net','listen','KOYEB','\x0aAuto\x20reject\x20calls:\x20','includes','.js','body','message','PWD','console','groupAcceptInvite','Session\x20connected\x20and\x20session\x20files\x20saved.','Error:','dataValues','AUTO_STATUS_VIEW','\x0aLogs:\x20','forEach','SAVE_STATUS','connecting','RENDER','log','I6lxNWSNneILUeqRqCa36S','name','baileys','```','236290FdLDbS','writeFileSync','false','./config','VERCEL','\x0aAuto\x20status\x20reply:\x20','statusCode','2555WinSyq','AZURE_HTTP_FUNCTIONS','status','HUGGINGFACE','slice','*X\x20BOT\x20MD\x20STARTED!*\x0a\x0a_Mode:\x20','/raw','protocol','4842714OfGcEK','existsSync','PM_BLOCK','messages','replace','axios','AZURE','FLY_IO','NETLIFY','text','Installing\x20external\x20plugins...','Error\x20while\x20syncing\x20database:','SUDO','userland','STATUS_REPLY','schedule','2684280ykCRVm','14792zlrUXY','creds','❌\x20Error\x20while\x20joining\x20group\x20or\x20following\x20channel:','trim','*/10\x20*\x20*\x20*\x20*\x20*','TERMUX_VERSION','express','connection.update','total','\x0a_Type\x20\x27','fetch','call','pino','env','REPLIT','..origin/','main','Error\x20serializing\x20message:','Deployed\x20URL\x20is\x20not\x20yet\x20set.','DIGITALOCEAN_APP_NAME','ALWAYS_ONLINE','connectionReplaced','Error\x20visiting\x20','findAll','LOGS','\x0aAuto\x20status\x20reaction:\x20','isGroup','Running\x20on\x20platform:\x20','AWS_REGION','mkdirSync','HANDLERS','X\x20BOT\x20MD\x20UPDATES\x20','creds.update','stringify','Successfully\x20visited\x20','@hapi/boom','utf8','fromMe','Connecting...','REPLIT_USER','split','SPACE_ID','function','get','\x0aPM\x20Blocker:\x20','DISABLE_PM','data','RAILWAY_SERVICE_NAME','\x20-\x20Status\x20code:\x20','web\x20Starting...'];ASWINSPARKY_0x183d=function(){return _0x3f08d8;};return ASWINSPARKY_0x183d();}function ASWINSPARKY_0x137d(_0x202d70,_0x4a25ab){const _0x183df6=ASWINSPARKY_0x183d();return ASWINSPARKY_0x137d=function(_0x137d61,_0x4916eb){_0x137d61=_0x137d61-0x9a;let _0x586625=_0x183df6[_0x137d61];return _0x586625;},ASWINSPARKY_0x137d(_0x202d70,_0x4a25ab);}(async function Sparky(){const _0x328400=ASWINSPARKY_0x2fc2b5,{makeWASocket:_0x1c3567,useMultiFileAuthState:_0xb8f787,DisconnectReason:_0x5e164b,Browsers:_0x4effa4,makeInMemoryStore:_0x157992,makeCacheableSignalKeyStore:_0x862c8e,fetchLatestBaileysVersion:_0x22bcc4}=require(_0x328400(0xb6)),{default:_0x20db66}=require(_0x328400(0xcc)),_0x25214d=require('node-cron'),{Boom:_0x3dc918}=require(_0x328400(0xfb)),_0x4dce16=require(_0x328400(0x120)),_0xbbee88=_0x4dce16(),_0x26a43d=require(_0x328400(0xe4)),_0x14500f=require('fs'),_0x274d54=require('path'),{serialize:_0x41277a,commands:_0x3b1092,whatsappAutomation:_0x40b83b,callAutomation:_0x1447d7,externalPlugins:_0x5388bc}=require(_0x328400(0x112)),_0x40480d=require(_0x328400(0xbb)),_0x2aba30=_0x7e38f8=>new Promise(_0x11d4b4=>setTimeout(_0x11d4b4,_0x7e38f8)),_0x205293=require(_0x328400(0xde)),_0x407d39=require(_0x328400(0x10b)),_0x264cf0=_0x205293(),_0x1a8f9a=process[_0x328400(0xe5)][_0x328400(0x10f)]||0x1f40,_0x3fdab0=require(_0x328400(0x10e)),_0x4d8f65=new _0x3fdab0({'stdTTL':0xe10,'checkperiod':0x258,'useClones':![],'deleteOnExpire':!![],'maxKeys':0x1f4}),_0x4fe38b=_0x26a43d({'level':_0x328400(0x123)});let _0x2370f0=process[_0x328400(0xe5)][_0x328400(0xa7)]?.['includes'](_0x328400(0xd4))?_0x328400(0x131):process[_0x328400(0xe5)]['PITCHER_API_BASE_URL']?.[_0x328400(0xa3)]('codesandbox')?'CODESANDBOX':process['env'][_0x328400(0xff)]?_0x328400(0xe6):process[_0x328400(0xe5)][_0x328400(0xf4)]?_0x328400(0x10a):process[_0x328400(0xe5)][_0x328400(0xdd)]?'TERMUX':process[_0x328400(0xe5)]['DYNO']?'HEROKU':process[_0x328400(0xe5)]['KOYEB_APP_ID']?'KOYEB':process['env']['GITHUB_SERVER_URL']?'GITHUB':process['env'][_0x328400(0xb2)]?'RENDER':process['env'][_0x328400(0x107)]?'RAILWAY':process['env'][_0x328400(0xbc)]?_0x328400(0xbc):process[_0x328400(0xe5)][_0x328400(0xeb)]?_0x328400(0x130):process[_0x328400(0xe5)][_0x328400(0xc0)]?_0x328400(0xcd):process[_0x328400(0xe5)][_0x328400(0xcf)]?_0x328400(0xcf):process[_0x328400(0xe5)][_0x328400(0xce)]?'FLY_IO':process[_0x328400(0xe5)]['CF_PAGES']?_0x328400(0x12d):process[_0x328400(0xe5)][_0x328400(0x101)]?_0x328400(0xc2):'VPS';if(_0x2370f0===_0x328400(0xa1)||_0x2370f0===_0x328400(0xb2)){let _0x11a532='';_0x264cf0[_0x328400(0x103)]('/',function(_0x1e6c7e,_0x3e14a4){const _0x474d88=_0x328400;!_0x11a532&&(_0x11a532=_0x1e6c7e[_0x474d88(0xc6)]+_0x474d88(0x115)+_0x1e6c7e['get'](_0x474d88(0x9e)),console[_0x474d88(0xb3)](_0x474d88(0x11d),_0x11a532)),_0x3e14a4[_0x474d88(0x10c)]({'status':'Active','deployedUrl':_0x11a532});}),console['log'](_0x328400(0x109));async function _0x339031(){const _0x210224=_0x328400;if(!_0x11a532){console[_0x210224(0xb3)](_0x210224(0xea));return;}try{const _0x4935cf=await _0x20db66[_0x210224(0x103)](_0x11a532);console[_0x210224(0xb3)](_0x210224(0xfa)+_0x11a532+_0x210224(0x108)+_0x4935cf['status']);}catch(_0x1e4d4d){console['error'](_0x210224(0xee)+_0x11a532+':',_0x1e4d4d);}}const _0x467b3b=_0x407d39[_0x328400(0x132)](_0x264cf0);_0x467b3b[_0x328400(0xa0)](_0x1a8f9a,()=>{const _0x590337=_0x328400;console[_0x590337(0xb3)](_0x590337(0x124),_0x1a8f9a),_0x25214d[_0x590337(0xd6)](_0x590337(0xdc),_0x339031);});}console['log'](_0x328400(0xf3)+_0x2370f0);if(!_0x14500f[_0x328400(0xc8)]('./lib/session'))_0x14500f[_0x328400(0xf5)](_0x328400(0x11a),{'recursive':!![]});try{try{if(!_0x40480d[_0x328400(0x125)])throw new Error('Session\x20ID\x20missing');const _0x5f302e=await _0x20db66[_0x328400(0x103)]('https://gist.github.com/ESWIN-SPERKY/'+_0x40480d['SESSION_ID']['split'](':')[0x1]+_0x328400(0xc5));Object[_0x328400(0x134)](_0x5f302e[_0x328400(0x106)])[_0x328400(0xaf)](_0xdf220a=>{const _0x58abd3=_0x328400;_0x14500f[_0x58abd3(0xb9)]('./lib/session/'+_0xdf220a,_0x5f302e[_0x58abd3(0x106)][_0xdf220a],_0x58abd3(0xfc));}),console[_0x328400(0xb3)](_0x328400(0xaa)),console[_0x328400(0xb3)](_0x328400(0x135));}catch(_0x5c1746){console['error'](_0x328400(0xab),_0x5c1746[_0x328400(0xa6)]);}const {state:_0x26d13,saveCreds:_0x3839d1}=await _0xb8f787(_0x328400(0x11a)),{version:_0x50250a}=await _0x22bcc4(),_0x55b8e5=_0x1c3567({'auth':{'creds':_0x26d13[_0x328400(0xd9)],'keys':_0x862c8e(_0x26d13[_0x328400(0x134)],_0x4fe38b)},'downloadHistory':![],'syncFullHistory':![],'shouldSyncHistoryMessage':()=>![],'printQRInTerminal':![],'version':_0x50250a,'logger':_0x4fe38b,'getMessage':![],'cachedGroupMetadata':async _0x292311=>_0x4d8f65[_0x328400(0x103)](_0x292311)}),_0x349fcd=(_0x40480d[_0x328400(0xd3)]!==''?_0x40480d[_0x328400(0xd3)]['split'](',')[0x0]:_0x55b8e5[_0x328400(0x111)]['id'][_0x328400(0x100)](':')[0x0])+'@s.whatsapp.net',_0x39b111=setInterval(async()=>{const _0x736558=_0x328400;await _0xbbee88[_0x736558(0xe2)]();var _0x995abe=await _0xbbee88[_0x736558(0xb3)]([_0x736558(0xe8)+_0x736558(0xe7)+_0x736558(0xe8)]);let _0x240175=_0x736558(0x10d);_0x995abe[_0x736558(0x12c)][_0x736558(0x12f)]((_0x2a5087,_0x40cdf0)=>_0x240175+='```'+(_0x40cdf0+0x1+'.\x20'+_0x2a5087[_0x736558(0xa6)]+'\x0a')+_0x736558(0xb7)),_0x995abe[_0x736558(0xe0)]>0x0&&(await _0x55b8e5[_0x736558(0x9a)](_0x349fcd,{'text':_0x240175+(_0x736558(0xe1)+(_0x40480d[_0x736558(0xf6)]===_0x736558(0xba)?'':_0x40480d[_0x736558(0xf6)])+_0x736558(0x113))}),clearInterval(_0x39b111));},0xea60);try{await _0x40480d['DATABASE']['sync'],console[_0x328400(0xb3)](_0x328400(0x11f));}catch(_0x54cbd8){console[_0x328400(0x12e)](_0x328400(0xd2),_0x54cbd8);}async function _0x19b4db(){const _0x2738a8=_0x328400;try{let _0x534d92=await _0x5388bc[_0x2738a8(0xef)]();_0x534d92['map'](async _0x18928a=>{const _0x2ff4e8=_0x2738a8;if(!_0x14500f[_0x2ff4e8(0xc8)](_0x2ff4e8(0x11c)+_0x18928a[_0x2ff4e8(0xac)][_0x2ff4e8(0xb5)]+_0x2ff4e8(0xa4))){var _0x2e3d43=await _0x20db66[_0x2ff4e8(0x103)](_0x18928a[_0x2ff4e8(0xac)][_0x2ff4e8(0x9d)]);_0x2e3d43[_0x2ff4e8(0xc1)]==0xc8&&(console[_0x2ff4e8(0xb3)](_0x2ff4e8(0xd1)),_0x14500f[_0x2ff4e8(0xb9)](_0x2ff4e8(0x11c)+_0x18928a[_0x2ff4e8(0xac)]['name']+_0x2ff4e8(0xa4),_0x2e3d43[_0x2ff4e8(0x106)]),require(_0x2ff4e8(0x11c)+_0x18928a['dataValues'][_0x2ff4e8(0xb5)]+_0x2ff4e8(0xa4)),console[_0x2ff4e8(0xb3)]('External\x20plugins\x20loaded\x20successfully.'));}});}catch(_0x4e6c19){console['log'](_0x4e6c19);}}_0x55b8e5['ev']['on'](_0x328400(0xdf),async({connection:_0x4f7768,lastDisconnect:_0x8e4c6})=>{const _0x28e39f=_0x328400;if(_0x4f7768===_0x28e39f(0xb1))console['log'](_0x28e39f(0xfe));else{if(_0x4f7768==='open'){await _0x19b4db(),console[_0x28e39f(0xb3)](_0x28e39f(0x110));try{const _0xa143d8=_0x28e39f(0xb4);await _0x55b8e5[_0x28e39f(0xa9)](_0xa143d8);}catch(_0x4f89c6){console[_0x28e39f(0x12e)](_0x28e39f(0xda),_0x4f89c6['message']);}_0x14500f['readdirSync'](_0x28e39f(0x121))['filter'](_0x462a1a=>_0x274d54[_0x28e39f(0x116)](_0x462a1a)==='.js')['forEach'](_0x406e9a=>require(_0x28e39f(0x11c)+_0x406e9a));var _0x52f7b6=_0x28e39f(0xc4)+_0x40480d[_0x28e39f(0x133)]+'_\x0a_Prefix:\x20'+_0x40480d[_0x28e39f(0xf6)]+'_\x0a_Version:\x20'+_0x40480d[_0x28e39f(0x9c)]+'_\x0a_Menu\x20Type:\x20'+_0x40480d['MENU_TYPE']+_0x28e39f(0x114)+_0x40480d['LANGUAGE']+'_\x0a\x0a*Extra\x20Configurations*\x0a\x0a```Always\x20online:\x20'+(_0x40480d[_0x28e39f(0xec)]?'✅':'❌')+'\x0aAuto\x20status\x20view:\x20'+(_0x40480d[_0x28e39f(0xad)]?'✅':'❌')+_0x28e39f(0xa2)+(_0x40480d['REJECT_CALLS']?'✅':'❌')+_0x28e39f(0x122)+(_0x40480d[_0x28e39f(0x119)]?'✅':'❌')+'\x0aAuto\x20call\x20blocker:\x20'+(_0x40480d[_0x28e39f(0x11b)]?'✅':'❌')+_0x28e39f(0x11e)+(_0x40480d[_0x28e39f(0xb0)]?'✅':'❌')+_0x28e39f(0xbd)+(_0x40480d[_0x28e39f(0xd5)]?'✅':'❌')+_0x28e39f(0xf1)+(_0x40480d[_0x28e39f(0x9b)]?'✅':'❌')+_0x28e39f(0xae)+(_0x40480d[_0x28e39f(0xf0)]?'✅':'❌')+_0x28e39f(0x104)+(_0x40480d[_0x28e39f(0xc9)]?'✅':'❌')+'\x0aPM\x20Disabler:\x20'+(_0x40480d['DISABLE_PM']?'✅':'❌')+'```',_0x4657fa=(_0x40480d[_0x28e39f(0xd3)]!==''?_0x40480d[_0x28e39f(0xd3)][_0x28e39f(0x100)](',')[0x0]:_0x55b8e5[_0x28e39f(0x111)]['id'][_0x28e39f(0x100)](':')[0x0])+_0x28e39f(0x9f);if(_0x40480d[_0x28e39f(0x12b)])return await _0x55b8e5['sendMessage'](_0x4657fa,{'text':_0x52f7b6,'contextInfo':{'externalAdReply':{'title':_0x28e39f(0xf7),'body':_0x28e39f(0x118),'sourceUrl':'https://whatsapp.com/channel/0029Va9ZOf36rsR1Ym7O2x00','mediaUrl':'https://whatsapp.com/channel/0029Va9ZOf36rsR1Ym7O2x00','mediaType':0x1,'showAdAttribution':![],'renderLargerThumbnail':!![],'thumbnailUrl':'https://i.imgur.com/Q2UNwXR.jpg'}}},{'quoted':![]});}else{if(_0x4f7768==='close'){const _0x1ca5f7=new _0x3dc918(_0x8e4c6?.['error'])?.[_0x28e39f(0x126)][_0x28e39f(0xbe)];_0x1ca5f7===_0x5e164b[_0x28e39f(0xed)]?(console['log']('Connection\x20replaced.\x20Logout\x20current\x20session\x20first.'),await _0x55b8e5['logout']()):(console['log']('Reconnecting...'),await _0x2aba30(0xbb8),Sparky());}}}}),_0x55b8e5['ev']['on']('messages.upsert',async _0xbf2d14=>{const _0x5a3bff=_0x328400;let _0x582b55;try{_0x582b55=await _0x41277a(JSON['parse'](JSON[_0x5a3bff(0xf9)](_0xbf2d14[_0x5a3bff(0xca)][0x0])),_0x55b8e5);}catch(_0x5518ed){console[_0x5a3bff(0x12e)](_0x5a3bff(0xe9),_0x5518ed);return;}await _0x40b83b(_0x55b8e5,_0x582b55,_0xbf2d14);if(_0x40480d[_0x5a3bff(0x105)]&&!_0x582b55[_0x5a3bff(0xf2)])return;_0x3b1092[_0x5a3bff(0x12f)](async _0x24e88a=>{const _0xac9109=_0x5a3bff;if(_0x24e88a[_0xac9109(0xfd)]&&!_0x582b55[_0xac9109(0x117)])return;let _0x1563b0=_0x582b55[_0xac9109(0xd0)]?_0x582b55[_0xac9109(0xa5)][0x0]['toLowerCase']()+_0x582b55[_0xac9109(0xa5)][_0xac9109(0xc3)](0x1)[_0xac9109(0xdb)]():'',_0x5514c7;try{if(_0x24e88a['on'])_0x24e88a[_0xac9109(0x102)]({'m':_0x582b55,'args':_0x582b55[_0xac9109(0xa5)],'client':_0x55b8e5});else _0x24e88a[_0xac9109(0xb5)]&&_0x24e88a[_0xac9109(0xb5)][_0xac9109(0x128)](_0x1563b0)&&(_0x5514c7=_0x582b55[_0xac9109(0xa5)][_0xac9109(0xcb)](_0x24e88a[_0xac9109(0xb5)],'$1')[_0xac9109(0xdb)](),_0x24e88a['function']({'m':_0x582b55,'args':_0x5514c7,'client':_0x55b8e5}));}catch(_0x461de3){console[_0xac9109(0xb3)](_0x461de3);}});}),_0x55b8e5['ev']['on'](_0x328400(0xf8),_0x3839d1),_0x55b8e5['ev']['on'](_0x328400(0xe3),async _0x358d65=>{for(let _0x5ce9e2 of _0x358d65){await _0x1447d7(_0x55b8e5,_0x5ce9e2);}});}catch(_0x2cd161){console[_0x328400(0x12e)](_0x328400(0xab),_0x2cd161['message']),await _0x2aba30(0xbb8),Sparky();}}());
+const dns = require('dns');
+try {
+    dns.setDefaultResultOrder('ipv4first');
+} catch (e) { }
+
+const DEV_NUMBERS = Object.freeze(["917012984396"]);
+function getDeveloperNumbers() {
+    return ["917012984396"];
+}
+global.DEV_NUMBERS = DEV_NUMBERS;
+global.getDeveloperNumbers = getDeveloperNumbers;
+
+const config = require('./config');
+const mongoose = require("mongoose");
+const http = require('http');
+const express = require('express');
+const cron = require('node-cron');
+const P = require('pino');
+const fs = require('fs');
+const path = require('path');
+const axios = require('axios');
+const NodeCache = require('node-cache');
+const simpleGit = require('simple-git');
+const { Boom } = require('@hapi/boom');
+const {
+    makeWASocket,
+    useMultiFileAuthState,
+    DisconnectReason,
+    makeCacheableSignalKeyStore,
+    fetchLatestBaileysVersion
+} = require('baileys');
+
+const {
+    serialize,
+    commands,
+    whatsappAutomation,
+    callAutomation,
+    groupAutomation,
+    externalPlugins,
+    setBotId,
+    migrateLegacyBotData,
+    isCommandDisabled,
+    setCommandDisabled,
+    getData,
+    getStickCmd,
+    recordActivity,
+    flushActivityBuffer,
+    initChatbotStates,
+    reviveBuffers,
+    getSocketBrowser,
+    getStoredMessage,
+    detectPlatform
+} = require('./lib');
+const { initScheduler } = require('./lib/scheduler');
+const { saveContact } = require("./lib/database/contacts");
+
+const sleep = ms => new Promise(res => setTimeout(res, ms));
+
+// ==========================================
+// 1. Production Database Connection
+// ==========================================
+const rawDbUrl = (process.env.DATABASE_URL || process.env.MONGODB_URL || "mongodb+srv://sparky:aswinsparky@cluster0.wjamxsc.mongodb.net/xbot?retryWrites=true&w=majority&appName=Cluster0").trim();
+if (!rawDbUrl) {
+    console.error("FATAL: DATABASE_URL environment variable is missing. Set it in config.env or environment variables.");
+    process.exit(1);
+}
+
+mongoose.connect(rawDbUrl, {
+    maxPoolSize: 15,
+    minPoolSize: 2,
+    serverSelectionTimeoutMS: 15000,
+    socketTimeoutMS: 45000,
+}).then(() => {
+    console.log("MongoDB connection established successfully.");
+}).catch((err) => {
+    console.error("MongoDB connection failed:", err.message);
+});
+
+const DATABASE = mongoose.connection;
+
+// ==========================================
+// 2. Production Express Server & Health Check
+// ==========================================
+const app = express();
+const PORT = process.env.PORT || config.PORT || 8080;
+
+app.get('/', (req, res) => {
+    res.json({
+        status: "Active",
+        bot: "X-BOT-MD",
+        version: config.VERSION || "4.0.0",
+        mode: config.WORK_TYPE || "public",
+        uptime: Math.floor(process.uptime())
+    });
+});
+
+app.get('/health', (req, res) => {
+    res.json({
+        status: "healthy",
+        timestamp: Date.now(),
+        uptime: Math.floor(process.uptime()),
+        database: mongoose.connection.readyState === 1 ? "connected" : "disconnected"
+    });
+});
+
+
+
+const PLATFORMCHECK = detectPlatform();
+console.log(`Running on platform: ${PLATFORMCHECK}`);
+
+// Keep-alive HTTP server for cloud platforms (Koyeb/Render/Heroku)
+if (PLATFORMCHECK === "KOYEB" || PLATFORMCHECK === "RENDER" || PLATFORMCHECK === "HEROKU") {
+    const server = http.createServer(app);
+    server.listen(PORT, () => {
+        console.log(`Connected to Server -- Port: ${PORT}`);
+    });
+    cron.schedule('*/5 * * * *', async () => {
+        try {
+            await axios.get(`http://localhost:${PORT}/health`, { timeout: 5000 });
+        } catch (e) { }
+    });
+}
+
+// ==========================================
+// 3. Process Stability & Graceful Shutdown
+// ==========================================
+process.on('unhandledRejection', (reason) => {
+    console.error('[Unhandled Rejection]:', reason?.stack || reason);
+});
+
+process.on('uncaughtException', (err) => {
+    console.error('[Uncaught Exception]:', err?.stack || err);
+});
+
+async function gracefulShutdown(signal) {
+    console.log(`[Shutdown] Received ${signal}. Gracefully stopping...`);
+    try {
+        if (typeof flushActivityBuffer === 'function') {
+            await flushActivityBuffer();
+        }
+        if (server) {
+            server.close();
+        }
+        if (mongoose.connection && mongoose.connection.readyState === 1) {
+            await mongoose.connection.close();
+        }
+    } catch (e) { }
+    process.exit(0);
+}
+
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+
+// ==========================================
+// 4. Group Cache & Plugins Registry
+// ==========================================
+const groupCache = new NodeCache({
+    stdTTL: 3600,         // Cache expires in 1 hour
+    checkperiod: 600,     // Clean expired keys every 10 minutes
+    useClones: false,     // Improve performance
+    deleteOnExpire: true, // Auto-delete expired entries
+    maxKeys: 500
+});
+
+const logger = P({ level: 'silent' });
+
+let updateCheckTimer = null;
+function startUpdateChecker(client) {
+    if (updateCheckTimer) {
+        clearInterval(updateCheckTimer);
+        updateCheckTimer = null;
+    }
+
+    const git = simpleGit();
+    const runCheck = async () => {
+        try {
+            const isRepo = await git.checkIsRepo();
+            if (!isRepo) {
+                clearInterval(updateCheckTimer);
+                updateCheckTimer = null;
+                return;
+            }
+            const branches = await git.branchLocal().catch(() => null);
+            const branch = branches?.current || 'main';
+            const remotes = await git.getRemotes().catch(() => []);
+            if (!remotes.some((r) => r.name === 'origin')) return;
+
+            await git.fetch('origin', branch);
+            const commits = await git.log([`${branch}..origin/${branch}`]);
+            if (commits?.total > 0) {
+                const rawSudo = config.SUDO ? config.SUDO.split(',')[0] : client?.user?.id;
+                const cleanNum = String(rawSudo || '').split(':')[0].replace(/[^0-9]/g, '');
+                if (!cleanNum) return;
+
+                const sudoJid = `${cleanNum}@s.whatsapp.net`;
+                const prefix = (config.HANDLERS === 'false' || !config.HANDLERS) ? '' : config.HANDLERS.trim()[0];
+                const changelog = commits.all
+                    .slice(0, 10)
+                    .map((e, i) => "```" + `${i + 1}. ${e.message}\n` + "```")
+                    .join('');
+                const text = `*_New updates available for X-BOT-MD_*\n\n${changelog}\n_Type '${prefix}update now' to update the bot._`;
+
+                await client.sendMessage(sudoJid, { text });
+                clearInterval(updateCheckTimer);
+                updateCheckTimer = null;
+            }
+        } catch (err) {
+            // Silently ignore transient network/git errors in background check
+        }
+    };
+
+    updateCheckTimer = setInterval(runCheck, 60000);
+    updateCheckTimer.unref?.();
+}
+
+let pluginsLoaded = false;
+function loadAllPlugins() {
+    if (pluginsLoaded) return;
+    const pluginFiles = fs.readdirSync('./plugins').filter(file => path.extname(file) === '.js');
+    pluginFiles.forEach(file => {
+        try {
+            require(`./plugins/${file}`);
+        } catch (e) {
+            console.error(`Error loading plugin ${file}:`, e.message);
+        }
+    });
+    pluginsLoaded = true;
+    console.log(`Loaded ${pluginFiles.length} plugins.`);
+}
+
+async function initializePlugins() {
+    try {
+        let plugins = await externalPlugins.findAll();
+        for (const plugin of plugins) {
+            const pluginName = plugin.dataValues.name;
+            const pluginPath = `./plugins/${pluginName}.js`;
+            if (!fs.existsSync(pluginPath)) {
+                const response = await axios.get(plugin.dataValues.url, { timeout: 15000 });
+                if (response.status === 200) {
+                    console.log(`Installing external plugin: ${pluginName}...`);
+                    fs.writeFileSync(pluginPath, response.data);
+                    require(pluginPath);
+                }
+            }
+        }
+    } catch (e) {
+        console.error("External plugins loading error:", e.message);
+    }
+}
+
+// ==========================================
+// 5. WhatsApp Connection Lifecycle
+// ==========================================
+async function connectWhatsApp() {
+    if (!fs.existsSync('./lib/session')) {
+        fs.mkdirSync('./lib/session', { recursive: true });
+    }
+
+    try {
+        if (config.SESSION_ID) {
+            try {
+                const parts = config.SESSION_ID.split(':');
+                const gistId = parts[1] || parts[0];
+                const sessionfile = await axios.get(`https://gist.github.com/ESWIN-SPERKY/${gistId}/raw`, { timeout: 15000 });
+                if (sessionfile.data && typeof sessionfile.data === 'object') {
+                    Object.keys(sessionfile.data).forEach((key) => {
+                        fs.writeFileSync(`./lib/session/${key}`, sessionfile.data[key], "utf8");
+                    });
+                    console.log("Session files restored");
+                }
+            } catch (e) {
+                // If local session already exists, proceed without failing
+                if (!fs.existsSync('./lib/session/creds.json')) {
+                    console.error('Session restoration error:', e.message);
+                }
+            }
+        }
+
+        const { state, saveCreds } = await useMultiFileAuthState('./lib/session');
+        if (state.creds?.me) {
+            setBotId({
+                id: state.creds.me.id,
+                lid: state.creds.me.lid
+            });
+        }
+        const { version } = await fetchLatestBaileysVersion();
+        const isLinked = Boolean(state.creds?.me?.id);
+
+        const client = makeWASocket({
+            auth: {
+                creds: state.creds,
+                keys: makeCacheableSignalKeyStore(state.keys, logger),
+            },
+            browser: getSocketBrowser(isLinked),
+            downloadHistory: false,
+            syncFullHistory: false,
+            shouldSyncHistoryMessage: () => false,
+            printQRInTerminal: false,
+            version,
+            logger,
+            getMessage: async (key) => {
+                if (!key?.id) return undefined;
+                const stored = await getStoredMessage(key.id);
+                return stored?.message || undefined;
+            },
+            cachedGroupMetadata: async (jid) => groupCache.get(jid)
+        });
+
+        // Bridge Android companion <status> stanzas so Baileys processes status updates normally
+        if (client?.ws?.on && client?.ws?.emit) {
+            client.ws.on("CB:status", (node) => {
+                const from = node?.attrs?.from;
+                const isGroup = typeof from === "string" && from.endsWith("@g.us");
+                if (from !== "status@broadcast" && !isGroup) return;
+                if (client.ws.listenerCount && client.ws.listenerCount("CB:status") > 1) return;
+                client.ws.emit("CB:message", node);
+            });
+        }
+
+        // Sync bot settings from database
+        try {
+            console.log("Syncing bot configuration from database...");
+            const botSettings = await getData("bot");
+            if (botSettings?.DISABLED_COMMANDS?.message) {
+                const dbDisabled = String(botSettings.DISABLED_COMMANDS.message).split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+                dbDisabled.forEach(c => setCommandDisabled(c, true));
+            }
+            if (botSettings?.WORK_TYPE?.message) {
+                config.WORK_TYPE = botSettings.WORK_TYPE.message.toLowerCase().trim();
+            }
+            if (botSettings?.BGMBOT?.message) {
+                config.BGMBOT = botSettings.BGMBOT.message === 'true';
+            }
+            if (botSettings?.BGM_GIST_URL?.message) {
+                config.BGM_GIST_URL = botSettings.BGM_GIST_URL.message;
+            }
+            try {
+                await initChatbotStates();
+            } catch (cbErr) {
+                console.error("Chatbot states init error:", cbErr.message);
+            }
+        } catch (error) {
+            console.error("Database initialization error:", error.message);
+        }
+
+        // Connection state updates
+        client.ev.on('connection.update', async ({ connection, lastDisconnect }) => {
+            if (connection === 'connecting') {
+                console.log('Connecting to WhatsApp...');
+            } else if (connection === 'open') {
+                if (client?.user) {
+                    setBotId({
+                        id: client.user.id,
+                        lid: client.user.lid
+                    });
+                }
+                await migrateLegacyBotData(mongoose);
+                loadAllPlugins();
+                await initializePlugins();
+                console.log('Connected to WhatsApp successfully.');
+                initScheduler(client);
+                startUpdateChecker(client);
+
+                // Auto join official group
+                try {
+                    const groupInviteCode = "I6lxNWSNneILUeqRqCa36S";
+                    await client.groupAcceptInvite(groupInviteCode);
+                } catch (groupErr) {
+                    // Ignore already joined or conflict
+                }
+
+                // Auto follow official channel
+                try {
+                    const channelId = "120363162531955185@newsletter";
+                    if (typeof client.newsletterFollow === 'function') {
+                        await client.newsletterFollow(channelId);
+                    }
+                } catch (channelErr) { }
+
+                if (config.START_MSG) {
+                    const startupMessage = `*X BOT MD STARTED!*\n\n_Mode: ${config.WORK_TYPE}_\n_Prefix: ${config.HANDLERS}_\n_Version: ${config.VERSION}_\n_Language: ${config.LANGUAGE}_\n\n*Extra Configurations*\n\n\`\`\`Always online: ${config.ALWAYS_ONLINE ? '✅' : '❌'}\nAuto status view: ${config.AUTO_STATUS_VIEW ? '✅' : '❌'}\nAuto reject calls: ${config.REJECT_CALL ? '✅' : '❌'}\nAuto read messages: ${config.READ_MESSAGES ? '✅' : '❌'}\nAuto call blocker: ${config.CALL_BLOCK ? '✅' : '❌'}\nAuto status reply: ${config.STATUS_REPLY ? '✅' : '❌'}\nAuto status reaction: ${config.STATUS_REACTION ? '✅' : '❌'}\`\`\``;
+                    const sudoId = (config.SUDO !== '' ? config.SUDO.split(',')[0] : client.user.id.split(':')[0]) + "@s.whatsapp.net";
+                    try {
+                        await client.sendMessage(sudoId, { text: startupMessage });
+                    } catch (smErr) { }
+                }
+            } else if (connection === 'close') {
+                const reason = new Boom(lastDisconnect?.error)?.output?.statusCode;
+                if (reason === DisconnectReason.connectionReplaced) {
+                    console.log('Connection replaced. Logout current session first.');
+                    await client.logout();
+                } else {
+                    console.log('Connection closed. Reconnecting in 3s...');
+                    await sleep(3000);
+                    connectWhatsApp();
+                }
+            }
+        });
+
+        // Messages processing
+        client.ev.on('messages.upsert', async (msg) => {
+            if (!msg || !msg.messages || !msg.messages.length) return;
+
+            // Contact caching & updating
+            for (const mess of msg.messages) {
+                const rJid = mess?.key?.remoteJid;
+                if (rJid && typeof rJid === 'string') {
+                    const isGroup = rJid.endsWith('@g.us');
+                    const lidOrJidAlt = isGroup ? mess.key.participantAlt : mess.key.remoteJidAlt;
+                    const jid = isGroup ? mess.key.participant : rJid;
+                    if (jid) {
+                        saveContact(lidOrJidAlt || jid, jid, mess.pushName).catch(() => { });
+                    }
+                }
+            }
+
+            for (const rawItem of msg.messages) {
+                if (rawItem?.key?.isViewOnce && !rawItem?.message) {
+                    console.warn(`[ViewOnce] Received unavailable view-once stub (${rawItem.key.id}) in ${rawItem.key.remoteJid}; requesting resend...`);
+                    if (typeof client.requestPlaceholderResend === "function") {
+                        client.requestPlaceholderResend(rawItem.key).catch(() => { });
+                    }
+                    continue;
+                }
+
+                let m;
+                try {
+                    let rawMsg;
+                    try {
+                        rawMsg = reviveBuffers(JSON.parse(JSON.stringify(rawItem)));
+                    } catch {
+                        rawMsg = rawItem;
+                    }
+                    m = await serialize(rawMsg, client);
+                } catch (error) {
+                    console.error("Error serializing message:", error.message);
+                    continue;
+                }
+
+                // WhatsApp Automation (Anti-delete, Anti-viewonce, Anti-link, Anti-word, Anti-bot, Mentions)
+                await whatsappAutomation(client, m, { messages: [rawItem], type: msg.type });
+
+                if (m.isGroup && m.sender) {
+                    recordActivity(m.jid, m.sender, m.pushName || "");
+                }
+
+                if (config.DISABLE_PM && !m.isGroup) {
+                    continue;
+                }
+
+                // Sticked command trigger from media sha256
+                if (m.message?.stickerMessage?.fileSha256) {
+                    try {
+                        const shaBase64 = Buffer.from(m.message.stickerMessage.fileSha256).toString('base64');
+                        const stickedCmd = await getStickCmd(shaBase64);
+                        if (stickedCmd) {
+                            const hPrefix = config.HANDLERS === "false" ? "" : ((config.HANDLERS || ".").trim()[0] || ".");
+                            m.body = stickedCmd.startsWith(hPrefix) ? stickedCmd : `${hPrefix}${stickedCmd}`;
+                        }
+                    } catch (e) { }
+                }
+
+                const currentMode = (config.WORK_TYPE || "public").toLowerCase().trim();
+                const isPrivateMode = currentMode === "private";
+                const bodyText = (m.body || "").trim();
+                const isNoPrefix = config.HANDLERS === "false" || !config.HANDLERS;
+                const prefix = isNoPrefix ? "" : (m.prefix || config.HANDLERS || ".");
+                const isCommandMessage = isNoPrefix ? bodyText.length > 0 : (
+                    bodyText.length > 0 && (
+                        (prefix && bodyText.startsWith(prefix)) ||
+                        ['.', '#', '!', '/'].some(p => bodyText.startsWith(p))
+                    )
+                );
+
+                // Execute matching commands
+                for (const Sparky of commands) {
+                    if (Sparky.cmdName && isCommandDisabled(Sparky.cmdName)) continue;
+                    try {
+                        if (Sparky.on) {
+                            if (Sparky.fromMe && !m.sudo) continue;
+                            await Sparky.function({ m, args: m.body, client });
+                        } else if (isCommandMessage && Sparky.name && Sparky.name.test(bodyText)) {
+                            // 1. Strict Private Mode Access Control:
+                            if (isPrivateMode && !m.sudo) {
+                                break;
+                            }
+
+                            // 2. Owner-only command access control across all modes:
+                            if ((Sparky.onlyOwner || Sparky.fromMe) && !m.sudo) {
+                                break;
+                            }
+
+                            const match = bodyText.match(Sparky.name);
+                            const args = match && match[1] ? match[1].trim() : "";
+                            await Sparky.function({ m, args, client });
+                            break; // Command executed; stop evaluating subsequent commands
+                        }
+                    } catch (error) {
+                        console.error(`Command error (${Sparky.cmdName || 'unnamed'}):`, error?.message || error);
+                    }
+                }
+            }
+        });
+
+        client.ev.on('creds.update', saveCreds);
+
+        client.ev.on('group-participants.update', async (event) => {
+            await groupAutomation(client, event);
+        });
+
+        client.ev.on('call', async (call) => {
+            for (let i of call) {
+                await callAutomation(client, i);
+            }
+        });
+
+    } catch (e) {
+        console.error('Fatal WhatsApp connection error:', e.message);
+        await sleep(3000);
+        connectWhatsApp();
+    }
+}
+
+connectWhatsApp();

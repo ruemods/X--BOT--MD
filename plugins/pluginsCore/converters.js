@@ -1,186 +1,228 @@
-const {getBuffer} = require('./utils');
-const {default: axios} = require("axios");
-const fs = require('fs');
-const fetch = require('node-fetch');
-const ffmpeg = require('fluent-ffmpeg');
-const ID3Writer = require('browser-id3-writer');
-const os = require('os');
-const path = require('path');
-const webp = require('node-webpmux')
+const fs = require("fs");
+const webp = require("node-webpmux");
+const axios = require("axios");
+const cheerio = require("cheerio");
+const FormData = require("form-data");
+const { getBuffer } = require("./utils");
+const { createTmpFile, createFile, execBin, removeFiles } = require("./ffmpeg");
+const audioHelpers = require("./audio");
 
-
-async function createTmpFile(fileBuffer, extension) {
-	const dir = os.tmpdir();
-	const tmpFilePath = path.join(dir, `tempfile-${Date.now()}.${extension}`);
-	await fs.writeFileSync(tmpFilePath, fileBuffer);
-	return tmpFilePath;
+async function addStickerMetaData(stickerBuffer, options = {}) {
+  try {
+    const img = new webp.Image();
+    const packName = options.packName || options.packname || "X-BOT-MD";
+    const authorName = options.authorName || options.author || "ASWIN SPARKY";
+    const json = {
+      "sticker-pack-id": "xbot-" + Date.now(),
+      "sticker-pack-name": packName,
+      "sticker-pack-publisher": authorName,
+      emojis: options.categories || ["💖"],
+      "android-app-store-link": "https://github.com/Aswin-Sparky/XBOTMD",
+      "ios-app-store-link": "https://github.com/Aswin-Sparky/XBOTMD",
+    };
+    const exifAttr = Buffer.from([
+      0x49, 0x49, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00, 0x01, 0x00, 0x41, 0x57, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x16,
+      0x00, 0x00, 0x00,
+    ]);
+    const jsonBuffer = Buffer.from(JSON.stringify(json), "utf8");
+    const exif = Buffer.concat([exifAttr, jsonBuffer]);
+    exif.writeUIntLE(jsonBuffer.length, 14, 4);
+    await img.load(stickerBuffer);
+    img.exif = exif;
+    return await img.save(null);
+  } catch (e) {
+    console.error("addStickerMetaData error:", e.message);
+    return stickerBuffer;
+  }
 }
 
-
-async function createFile(extension) {
-	const dir = os.tmpdir();
-	const tmpFileName = `tempfile-${Date.now()}.${extension}`;
-	const tmpFilePath = path.join(dir, tmpFileName);
-	return tmpFilePath;
+async function addExifToWebP(buffer, options = {}) {
+  return await addStickerMetaData(buffer, options);
 }
 
+async function imageToWebP(buffer, exif = {}) {
+  const inputFilePath = await createTmpFile(buffer, "png");
+  const outputFilePath = await createFile("webp");
 
-async function addStickerMetaData(stickerBuffer, options) {
-	const img = new webp.Image();
-	const {
-		packName,
-		authorName,
-		categories
-	} = options;
-	const stickerPackId = [...Array(32)].map(() => Math.floor(Math.random() * 256).toString(16).padStart(2, '0')).join('');
-	const json = {
-		'sticker-pack-id': stickerPackId,
-		'sticker-pack-name': (options.packName || ''),
-		'sticker-pack-publisher': (options.authorName || ''),
-		'emojis': (options.categories || ['💖']),
-		'android-app-store-link': 'https://github.com/KichuExe',
-		'ios-app-store-link': 'https://github.com/KichuExe'
-	};
-	let exifAttr = Buffer.from([0x49, 0x49, 0x2A, 0x00, 0x08, 0x00, 0x00, 0x00, 0x01, 0x00, 0x41, 0x57, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x16, 0x00, 0x00, 0x00]);
-	let jsonBuffer = Buffer.from(JSON.stringify(json), 'utf8');
-	let exif = Buffer.concat([exifAttr, jsonBuffer]);
-	exif.writeUIntLE(jsonBuffer.length, 14, 4);
-	await img.load(stickerBuffer)
-	img.exif = exif
-	return await img.save(null)
+  try {
+    await execBin("cwebp", ["-q", "80", "-resize", "512", "512", inputFilePath, "-o", outputFilePath]);
+    const result = await fs.promises.readFile(outputFilePath);
+    return await addStickerMetaData(result, exif);
+  } catch (cwebpErr) {
+    try {
+      await execBin("ffmpeg", [
+        "-y",
+        "-i",
+        inputFilePath,
+        "-vf",
+        "scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:-1:-1:color=white@0.0",
+        "-vcodec",
+        "libwebp",
+        outputFilePath,
+      ]);
+      const result = await fs.promises.readFile(outputFilePath);
+      return await addStickerMetaData(result, exif);
+    } catch (ffmpegErr) {
+      console.error("imageToWebP fallback failed:", ffmpegErr.message);
+      throw new Error("Failed to convert image to webp sticker: " + cwebpErr.message);
+    }
+  } finally {
+    await removeFiles([inputFilePath, outputFilePath]);
+  }
 }
 
+async function videoToWebP(buffer, exif = {}) {
+  const inputFilePath = await createTmpFile(buffer, "mp4");
+  const gifFilePath = await createFile("gif");
+  const outputFilePath = await createFile("webp");
 
-async function addExifToWebP(buffer, options) {
-	const outputFilePath = await createFile('webp');
-	const inputFilePath = await createTmpFile(buffer, "webp");
-	if (options.packName || options.authorName) {
-		const img = new webp.Image();
-		const json = {
-			"sticker-pack-id": `https://github.com/KichuExe`,
-			"sticker-pack-name": options.packName,
-			"sticker-pack-publisher": options.authorName,
-			emojis: options.categories ? options.categories : [""]
-		};
-		const exifAttr = await Buffer.from([0x49, 0x49, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00, 0x01, 0x00, 0x41, 0x57, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x16, 0x00, 0x00, 0x00]);
-		const jsonBuff = await Buffer.from(JSON.stringify(json), "utf-8");
-		const exif = await Buffer.concat([exifAttr, jsonBuff]);
-		await exif.writeUIntLE(jsonBuff.length, 14, 4);
-		await img.load(inputFilePath);
-		img.exif = exif;
-		await img.save(outputFilePath);
-		const stickerBuffer = fs.readFileSync(outputFilePath);
-		return stickerBuffer;
-	}
+  try {
+    await execBin("ffmpeg", [
+      "-y",
+      "-i",
+      inputFilePath,
+      "-t",
+      "5",
+      "-vf",
+      "fps=12,scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:-1:-1:color=white@0.0",
+      gifFilePath,
+    ]);
+    await execBin("gif2webp", ["-q", "70", gifFilePath, "-o", outputFilePath]);
+    const result = await fs.promises.readFile(outputFilePath);
+    return await addStickerMetaData(result, exif);
+  } catch (gif2webpErr) {
+    try {
+      await execBin("ffmpeg", [
+        "-y",
+        "-i",
+        inputFilePath,
+        "-t",
+        "5",
+        "-vf",
+        "fps=12,scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:-1:-1:color=white@0.0",
+        "-vcodec",
+        "libwebp",
+        "-loop",
+        "0",
+        outputFilePath,
+      ]);
+      const result = await fs.promises.readFile(outputFilePath);
+      return await addStickerMetaData(result, exif);
+    } catch (e) {
+      console.error("videoToWebP fallback failed:", e.message);
+      throw new Error("Failed to convert video to animated sticker: " + gif2webpErr.message);
+    }
+  } finally {
+    await removeFiles([inputFilePath, gifFilePath, outputFilePath]);
+  }
 }
 
-
-async function imageToWebP(buffer, exif) {
-	const outputFilePath = await createFile('webp');
-	const inputFilePath = await createTmpFile(buffer, "jpg");
-	await new Promise((resolve, reject) => {
-		ffmpeg(inputFilePath).on('error', (err) => {
-			console.error('Error during conversion:', err);
-			reject(err);
-		}).on('end', () =>
-			resolve(true)).addOutputOptions(['-vcodec', 'libwebp', "-vf", "scale='min(320,iw)':min'(320,ih)':force_original_aspect_ratio=decrease,fps=15, pad=320:320:-1:-1:color=white@0.0, split [a][b]; [a] palettegen=reserve_transparent=on:transparency_color=ffffff [p]; [b][p] paletteuse"]).toFormat('webp').save(outputFilePath);
-	});
-	const buff = fs.readFileSync(outputFilePath);
-	fs.unlinkSync(outputFilePath);
-	fs.unlinkSync(inputFilePath);
-	if (!exif) {
-		return buff;
-	} else {
-		return await addStickerMetaData(buff, {
-			packName: exif.packName,
-			authorName: exif.authorName
-		});
-	}
+async function webpToMp4(buffer) {
+  const inputFilePath = await createTmpFile(buffer, "webp");
+  const outputFilePath = await createFile("mp4");
+  try {
+    await execBin("ffmpeg", [
+      "-y",
+      "-i",
+      inputFilePath,
+      "-vf",
+      "pad=ceil(iw/2)*2:ceil(ih/2)*2",
+      "-c:v",
+      "libx264",
+      "-pix_fmt",
+      "yuv420p",
+      "-movflags",
+      "faststart",
+      outputFilePath,
+    ]);
+    return await fs.promises.readFile(outputFilePath);
+  } catch (e) {
+    try {
+      const form = new FormData();
+      form.append("new-image-url", "");
+      form.append("new-image", buffer, "image.webp");
+      const res = await axios.post("https://ezgif.com/webp-to-mp4", form, {
+        headers: form.getHeaders(),
+      });
+      const $ = cheerio.load(res.data);
+      const form2 = new FormData();
+      $("form input[name]").each((_, input) => {
+        form2.append($(input).attr("name"), $(input).val());
+      });
+      const actionUrl = $("form").attr("action") || "https://ezgif.com/webp-to-mp4";
+      const res2 = await axios.post(
+        actionUrl.startsWith("http") ? actionUrl : `https://ezgif.com${actionUrl}`,
+        form2,
+        { headers: form2.getHeaders() }
+      );
+      const $2 = cheerio.load(res2.data);
+      const videoSrc = $2("div#output > p.outfile > video > source").attr("src");
+      if (videoSrc) {
+        const fullVideoUrl = videoSrc.startsWith("http") ? videoSrc : `https:${videoSrc}`;
+        const vidRes = await axios.get(fullVideoUrl, { responseType: "arraybuffer" });
+        return Buffer.from(vidRes.data);
+      }
+    } catch (ezErr) {
+      console.error("Ezgif fallback failed:", ezErr);
+    }
+    throw e;
+  } finally {
+    await removeFiles([inputFilePath, outputFilePath]);
+  }
 }
 
+async function rotateMedia(mediaBuffer, option, ext = "mp4") {
+  const inputFilePath = await createTmpFile(mediaBuffer, ext);
+  const outputFilePath = await createFile(ext);
+  const rmap = {
+    left: ["-vf", "transpose=2"],
+    right: ["-vf", "transpose=1"],
+    vertical: ["-vf", "vflip"],
+    horizontal: ["-vf", "hflip"],
+  };
+  const filterArgs = rmap[option] || ["-vf", "transpose=1"];
 
-async function videoToWebP(buffer, exif) {
-	const outputFilePath = await createFile('webp');
-	const inputFilePath = await createTmpFile(buffer, "mp4");
-	await new Promise((resolve, reject) => {
-		ffmpeg(inputFilePath).on('error', (err) => {
-			console.error('Error during conversion:', err);
-			reject(err);
-		}).on('end', () =>
-			resolve(true)).addOutputOptions(["-vcodec", "libwebp", "-vf", "scale='min(320,iw)':min'(320,ih)':force_original_aspect_ratio=decrease,fps=15, pad=320:320:-1:-1:color=white@0.0, split [a][b]; [a] palettegen=reserve_transparent=on:transparency_color=ffffff [p]; [b][p] paletteuse", "-loop", "0", "-ss", "00:00:00", "-t", "00:00:05", "-preset", "default", "-an", "-vsync", "0"]).toFormat('webp').save(outputFilePath);
-	});
-	const buff = fs.readFileSync(outputFilePath);
-	fs.unlinkSync(outputFilePath);
-	fs.unlinkSync(inputFilePath);
-	if (!exif) {
-		return buff;
-	} else {
-		return await addStickerMetaData(buff, {
-			packName: exif.packName,
-			authorName: exif.authorName
-		});
-	}
+  try {
+    await execBin("ffmpeg", ["-y", "-i", inputFilePath, ...filterArgs, outputFilePath]);
+    return await fs.promises.readFile(outputFilePath);
+  } finally {
+    await removeFiles([inputFilePath, outputFilePath]);
+  }
 }
 
+async function trimMedia(mediaBuffer, startTrim, endTrim, ext = "mp4") {
+  const inputFilePath = await createTmpFile(mediaBuffer, ext);
+  const outputFilePath = await createFile(ext);
+  const start = parseFloat(startTrim) || 0;
+  const duration = (parseFloat(endTrim) || 5) - start;
 
-async function convertToMp4(buffer) {
-	const inputFilePath = await createTmpFile(buffer, 'mp3');
-	const outputFilePath = await createFile('mp4');
-	await new Promise((resolve, reject) => {
-		ffmpeg(inputFilePath).addOptions(["-y", "-i", inputFilePath, "-c:v", "libx264", "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-crf", "32", "-preset", "slow", "-shortest"])
-			.on('error', (err) => {
-				console.error('Error during conversion:', err);
-				reject(err);
-			})
-			.on('end', () => {
-				resolve(true);
-			})
-			.save(outputFilePath);
-	});
-	const outputBuffer = fs.readFileSync(outputFilePath);
-	fs.unlinkSync(inputFilePath);
-	fs.unlinkSync(outputFilePath);
-	return outputBuffer;
+  try {
+    await execBin("ffmpeg", [
+      "-y",
+      "-ss",
+      String(start),
+      "-i",
+      inputFilePath,
+      "-t",
+      String(duration > 0 ? duration : 5),
+      outputFilePath,
+    ]);
+    return await fs.promises.readFile(outputFilePath);
+  } finally {
+    await removeFiles([inputFilePath, outputFilePath]);
+  }
 }
 
-
-async function convertToMp3(buffer) {
-	const inputFilePath = await createTmpFile(buffer, 'mp4');
-	const outputFilePath = await createFile('mp3');
-	await new Promise((resolve, reject) => {
-		ffmpeg(inputFilePath).addOptions(["-y", "-i", inputFilePath, "-vn", "-ac", "2", "-b:a", "128k", "-ar", "44100", "-f", "mp3"])
-			.on('error', (err) => {
-				console.error('Error during conversion:', err);
-				reject(err);
-			}).on('end', () =>
-				resolve(true)).save(outputFilePath);
-	});
-	const outputBuffer = fs.readFileSync(outputFilePath);
-	fs.unlinkSync(inputFilePath);
-	fs.unlinkSync(outputFilePath);
-	return outputBuffer;
-}
-
-
-async function appendMp3Data(audioBuffer, coverBuffer, options = {
-	title: `X-BOT-MD`,
-	artist: ""
-}) {
-	const writer = new ID3Writer(await convertToMp3(audioBuffer));
-	writer
-		.setFrame("TIT2", options.title)
-		.setFrame('TPE1', [`${options.artist}`])
-		.setFrame('TALB', ' ')
-                .setFrame('TYER', 2004)
-		.setFrame("APIC", {
-                       type: 3,
-                       data: Buffer.isBuffer(coverBuffer) ? coverBuffer : await getBuffer(coverBuffer),
-		       description: "X-BOT-MD",
-                });
-	writer.addTag();
-	return Buffer.from(writer.arrayBuffer);
-}
-
-
-
-module.exports = {createTmpFile, createFile, addExifToWebP, imageToWebP, videoToWebP, convertToMp4, convertToMp3, getBuffer, appendMp3Data};
+module.exports = {
+  createTmpFile,
+  createFile,
+  addExifToWebP,
+  addStickerMetaData,
+  imageToWebP,
+  videoToWebP,
+  getBuffer,
+  webpToMp4,
+  rotateMedia,
+  trimMedia,
+  ...audioHelpers,
+};

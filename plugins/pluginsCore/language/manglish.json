@@ -8,15 +8,7 @@
             "PHOTO_DESC": "Non-animated sticker ine image aaki maatram.",
             "PHOTO_ALERT": "_Non-animated sticker ine reply cheyyu!_",
             "MP3_DESC": "Video/audio/video document ine audio aaki maatram.",
-            "MP3_ALERT": "_Video/audio/video document message ine reply cheyyu!_",
-            "TRT_DESC": "Text vere bhashayilekku maattan",
-            "TRT_ALERT": "_Textinu reply cheyyu bhashayodoppam_\n_Eg : trt ml_",
-            "VV_DESC": "View Once message veendum ayakkan",
-            "VV_ALERT": "_ViewOnce Messageinu reply cheyyu!_",
-            "TTS_DESC": "Textine shabdam aaki maattan",
-            "SAY_DESC": "Textine PTT shabdam aaki maattan",
-            "DOC_DESC": "Media document aaki maattan",
-            "NONDOC_DESC": "Documentine thirichu media aaki maattan"
+            "MP3_ALERT": "_Video/audio/video document message ine reply cheyyu!_"
         },
         "download": {
             "DOWNLOADING": "_Downloading.._",
@@ -25,9 +17,7 @@
             "NEED_URL": "_Oru URL venam!_",
             "INVALID_URL": "_Invalid url!_",
             "NEED_Q": "_Oru Query venam_",
-            "ERROR": "_Error_",
-            "AI_HI": "_Hi this is Sparky Your Ai. Assistant How can i help you?_",
-            "AI_SYS": "You are Sparky, a helpful WhatsApp AI assistant."
+            "ERROR": "_Error_"
         },
         "app": {
             "RESTART_DESC": "Appine restart cheyyum.",
@@ -42,24 +32,7 @@
             "DELVAR_NOTFOUND": "_{} env var kandilla!_",
             "GETVAR_DESC": "Environment variables edukkan.",
             "GETVAR_ALERT": "_Key venam!_\n_Eg: ${}getvar WORK_TYPE_",
-            "GETALLVARS_DESC": "Get all environment variables.",
-            "MODE_DESC": "Bot mode maatran (public/private)",
-            "MODE_SUCCESS": "_Mode Successfully Maati: {}_",
-            "MODE_MANAGER": "_*Mode manager*_\n_Current mode: {}_\n_Use .mode public/private_",
-            "SETTINGS_DESC": "Settings Configuration",
-            "SETSUDO": "Oru usere sudo listil add cheyyan",
-            "UPDATE_DESC": "Botine puthiya versionilekku update cheyyan",
-            "UP_TO_DATE": "```Bot is up-to-date!```",
-            "UPDATE_AVAILABLE": "*_New updates available!_*",
-            "BOT_UPDATED": "_*Bot updated!*_\n_Restarting..._",
-            "UPDATE_NOW": "_Use '{}update now' to update the bot._",
-            "NEED_REPLY": "*Need reply/mention/number*",
-            "ALREADY_SUDO": "_User is already a sudo_",
-            "NOT_SUDO": "_User is not a sudo_",
-            "NO_SUDO": "_No sudo users found_",
-            "SUDO_ADDED": "_Added @{} as sudo_",
-            "SUDO_REMOVED": "_Removed @{} from sudo_",
-            "SUDO_LIST": "*Current SUDO Users:*"
+            "GETALLVARS": "Ellaa environment variables um edukkan."
         },
         "group": {
             "ERROR_METADATA": "_Group metadata edukkan pattiyilla._",
@@ -116,80 +89,6 @@
             "GPP_NOTIMAGE": "_Oru image ine reply cheyyu!._",
             "GPP_SUCCESS": "_Group profile picture update cheythu._",
             "GPP_FAILED": "_Group profile picture update cheyyan pattiyilla!._"
-        },
-        "whatsapp": {
-            "ONLINE_DESC": "Userinte online privacy settings maatrum.",
-            "LASTSEEN_DESC": "Userinte last seen privacy settings maatrum.",
-            "PROFILE_DESC": "Userinte profile picture privacy settings maatrum.",
-            "STATUS_DESC": "Userinte status privacy settings maatrum.",
-            "READRECEIPT_DESC": "Userinte read receipt privacy settings maatrum.",
-            "GROUPADD_DESC": "Userinte group add privacy settings maatrum.",
-            "GETPRIVACY_DESC": "Privacy settings edukkuka.",
-            "DLT_DESC": "Reply cheytha message delete cheyyum.",
-            "DLT_ALERT": "Delete cheyyan oru messageinu reply cheyyuka.",
-            "PRIVACY_SUCCESS": "_Privacy *{}* aayi update cheythu_"
-        },
-        "pdf": {
-            "PDF_DESC": "Saved images/text PDF aaki maatram.",
-            "PDF_ALERT": "PDF create cheyyan error undu 😅",
-            "ADDIMG_DESC": "PDF listilekku image add cheyyuka.",
-            "ADDIMG_ALERT": "_Oru imaginu reply cheyyuka_",
-            "ADDIMG_SUCCESS": "_🖼️ Image add cheythu_",
-            "ADDTEXT_DESC": "PDF listilekku text add cheyyuka.",
-            "ADDTEXT_ALERT": "_Oru text tharuka allel reply cheyyuka_",
-            "ADDTEXT_SUCCESS": "_📝 Text add cheythu_",
-            "CLEAR_DESC": "Saved items clear cheyyuka.",
-            "CLEAR_SUCCESS": "_🗑️ Saved items clear cheythu_"
-        },
-        "misc": {
-            "MENU_DESC": "Ellaa commandum list cheyyuka",
-            "COMMAND_NOT_FOUND": "_oops command kandilla_",
-            "REPLY_MEDIA": "_Image/video/audio inu reply cheyyuka!_",
-            "REPLY_TEXT": "_Text messageinu reply cheyyuka!_",
-            "REPLY_STICKER": "_Stickerinu reply cheyyuka!_",
-            "REPLY_DOC": "_Document messageinu reply cheyyuka!_",
-            "ERROR": "_Oru error undu!_",
-            "NEED_QUERY": "_Oru query tharuka!_",
-            "NOT_FOUND": "_Kandilla!_",
-            "WAIT": "_Kathirikuka..._",
-            "JID_DESC": "Chatinte allel userinte unique ID edukkuka.",
-            "RUNTIME_DESC": "Botinte runtime kaanikuka.",
-            "PING_DESC": "Bot online aano ennu nokkuka.",
-            "WAME_DESC": "Phone numberine whatsapp link aaki maattan.",
-            "PLAY_DESC": "YouTubeil ninnu paatu kelkkuka.",
-            "SONG_DESC": "YouTubeil ninnu paatu download cheyyuka.",
-            "YTA_DESC": "YouTube URLil ninnu audio download cheyyuka.",
-            "YTV_DESC": "YouTube URLil ninnu video download cheyyuka.",
-            "YTS_DESC": "YouTubeil video search cheyyuka.",
-            "PAIR_DESC": "Device link cheyyan pairing code undakkuka.",
-            "REPO_DESC": "Botinte repository info kaanikuka.",
-            "SC_DESC": "Botinte source code info kaanikuka."
-        },
-        "sudo": {
-            "SETNAME_DESC": "Botinte profile name maatran.",
-            "SETNAME_SUCCESS": "_Profile name update cheythu_",
-            "SETBIO_DESC": "Botinte profile bio/status maatran.",
-            "SETBIO_SUCCESS": "_Profile status update cheythu_",
-            "BLOCK_DESC": "Oru usere block cheyyan.",
-            "BLOCK_SUCCESS": "_Userne block cheythu_",
-            "UNBLOCK_DESC": "Oru usere unblock cheyyan.",
-            "UNBLOCK_SUCCESS": "_Userne unblock cheythu_",
-            "FULLPP_DESC": "Full qualityil profile picture update cheyyan.",
-            "FULLPP_SUCCESS": "_Profile Picture update cheythu_",
-            "PLUGIN_DESC": "Purathenna plugins install cheyyan.",
-            "REMOVE_DESC": "Purathenna plugins remove cheyyan.",
-            "PLUGINS_DESC": "Install cheytha ellaa plugins um list cheyyuka."
-        },
-        "menu": {
-            "OWNER": "owner",
-            "MODE": "mode",
-            "PREFIX": "prefix",
-            "PLATFORM": "platform",
-            "DATE": "date",
-            "TIME": "time",
-            "UPTIME": "uptime",
-            "PLUGINS": "plugins",
-            "TITLE": "Hey {}!"
         }
     }
 }

@@ -1,4 +1,4 @@
-const {Sparky} = require('../lib');
+const {Sparky, setData} = require('../lib');
 const {getString} = require('./pluginsCore');
 const appClient = require('./pluginsCore/app.js');
 const app = new appClient();
@@ -48,18 +48,14 @@ Sparky({
   }
 );
 
-
 Sparky({
       name: "platform",
       fromMe: true,
-      desc: lang.RESTART_DESC,
+      desc: "Show current deployment platform",
       category: "app",
   },
-  async ( {
-        m
-  }) => {
-      const _0x3471ce=_0x4c73;function _0x5149(){const _0x99704b=['HEROKU','PITCHER_API_BASE_URL','PWD','codesandbox','1460490jcYrnC','DIGITALOCEAN','REPLIT','13089848qhFTfM','CLOUDFLARE','GITHUB','TERMUX_VERSION','REPLIT_USER','env','32199750KLjfkJ','18wOomgQ','5701444PXyScu','AZURE','7366gnnTKS','846315zOxTke','RAILWAY','NETLIFY','VPS','AWS','GITHUB_SERVER_URL','DYNO','1131GsaKWJ','SPACE_ID','HUGGINGFACE','KOYEB','CODESANDBOX','RENDER','FLY_IO','5671732abHOue','AZURE_HTTP_FUNCTIONS','DIGITALOCEAN_APP_NAME','CF_PAGES','VERCEL','LINUX','userland'];_0x5149=function(){return _0x99704b;};return _0x5149();}(function(_0x14bc52,_0x9e047e){const _0x5ac994=_0x4c73,_0x256c17=_0x14bc52();while(!![]){try{const _0x1155d4=parseInt(_0x5ac994(0x14a))/0x1+parseInt(_0x5ac994(0x130))/0x2*(-parseInt(_0x5ac994(0x138))/0x3)+parseInt(_0x5ac994(0x13f))/0x4+parseInt(_0x5ac994(0x131))/0x5*(parseInt(_0x5ac994(0x12d))/0x6)+parseInt(_0x5ac994(0x12e))/0x7+parseInt(_0x5ac994(0x126))/0x8+-parseInt(_0x5ac994(0x12c))/0x9;if(_0x1155d4===_0x9e047e)break;else _0x256c17['push'](_0x256c17['shift']());}catch(_0x5dbaeb){_0x256c17['push'](_0x256c17['shift']());}}}(_0x5149,0xd4926));function _0x4c73(_0x3c6eb7,_0x511653){const _0x514924=_0x5149();return _0x4c73=function(_0x4c737c,_0x3e9250){_0x4c737c=_0x4c737c-0x125;let _0x40d9b6=_0x514924[_0x4c737c];return _0x40d9b6;},_0x4c73(_0x3c6eb7,_0x511653);}let SERVER=process[_0x3471ce(0x12b)][_0x3471ce(0x148)]?.['includes'](_0x3471ce(0x145))?_0x3471ce(0x144):process[_0x3471ce(0x12b)][_0x3471ce(0x147)]?.['includes'](_0x3471ce(0x149))?_0x3471ce(0x13c):process['env'][_0x3471ce(0x12a)]?_0x3471ce(0x125):process[_0x3471ce(0x12b)]['AWS_REGION']?_0x3471ce(0x135):process['env'][_0x3471ce(0x129)]?'TERMUX':process['env'][_0x3471ce(0x137)]?_0x3471ce(0x146):process[_0x3471ce(0x12b)]['KOYEB_APP_ID']?_0x3471ce(0x13b):process[_0x3471ce(0x12b)][_0x3471ce(0x136)]?_0x3471ce(0x128):process['env']['RENDER']?_0x3471ce(0x13d):process[_0x3471ce(0x12b)]['RAILWAY_SERVICE_NAME']?_0x3471ce(0x132):process[_0x3471ce(0x12b)][_0x3471ce(0x143)]?_0x3471ce(0x143):process[_0x3471ce(0x12b)][_0x3471ce(0x141)]?_0x3471ce(0x14b):process['env'][_0x3471ce(0x140)]?_0x3471ce(0x12f):process[_0x3471ce(0x12b)][_0x3471ce(0x133)]?_0x3471ce(0x133):process[_0x3471ce(0x12b)]['FLY_IO']?_0x3471ce(0x13e):process['env'][_0x3471ce(0x142)]?_0x3471ce(0x127):process[_0x3471ce(0x12b)][_0x3471ce(0x139)]?_0x3471ce(0x13a):_0x3471ce(0x134);
-      return await m.reply(`*Platform Information*\n\n_*Server: ${SERVER}*_`);
+  async ({ m }) => {
+      return await m.reply(`_*Platform Information*_\n\n• _*Server:* ${app.platform}_`);
  });
 
 Sparky({
@@ -149,20 +145,29 @@ Sparky({
 Sparky({
 	name: "mode",
 	fromMe: true,
-	desc: "hu",
+	desc: "Change bot mode to public or private",
 	category: "app",
 },
-async ( {
-	  m, args
-}) => {
-	if (args?.toLowerCase() == "public" || args?.toLowerCase() == "private"){
-		await app.setVar("WORK_TYPE",args,m)
-		return m.reply(`_Mode Sucessfuly Changed To: ${args}_`);
+async ({ m, args }) => {
+	const newMode = (args || "").toLowerCase().trim();
+	if (newMode === "public" || newMode === "private") {
+		config.WORK_TYPE = newMode;
+		process.env.WORK_TYPE = newMode;
+		try {
+			await setData("bot", newMode, "true", "WORK_TYPE");
+		} catch (e) {
+			console.error("Failed to save WORK_TYPE to database:", e.message);
+		}
+		try {
+			await app.setVar("WORK_TYPE", newMode, m);
+		} catch (e) {
+			console.error("Failed to setVar WORK_TYPE:", e.message);
+		}
+		return await m.reply(`_Mode successfully changed to: ${newMode}_`);
 	} else {
-		return await m.reply(`_*Mode manager*_\n_Current mode: ${config.WORK_TYPE}_\n_Use .mode public/private_`)
-}
-}
-);
+		return await m.reply(`_*Mode manager*_\n_Current mode: ${config.WORK_TYPE || "public"}_\n_Use .mode public/private_`);
+	}
+});
 
 
 const settingsMenu = [
@@ -172,7 +177,6 @@ const settingsMenu = [
     { title: "Auto reject calls", env_var: "REJECT_CALL" },
     { title: "Always online", env_var: "ALWAYS_ONLINE" },
     { title: "Disable bot in PM", env_var: "DISABLE_PM" },
-    { title: "PM Auto blocker", env_var: "PM_BLOCK" },
     { title: "Bot Work type", env_var: "WORK_TYPE" }
 ];
 
@@ -182,7 +186,7 @@ Sparky({
     name: "settings",
     fromMe: true,
     desc: "Settings Configuration",
-    category: "app",
+    category: "downloader",
 }, async ({ m }) => {
     const menu = settingsMenu.map((e, i) => `_${i + 1}. ${e.title}_`).join("\n");
     const sent = await m.reply(`*_Settings Configuration Menu_*\n\n${menu}\n\n_Reply with a number to continue._`);
@@ -199,6 +203,16 @@ Sparky({
         const selected = settingsMenu[parseInt(m.text) - 1];
         if (!selected) return;
 
+        if (selected.env_var === "WORK_TYPE") {
+            const currentMode = (config.WORK_TYPE || "public").toLowerCase().trim();
+            const modeOptions = ["public", "private"].map((s, i) => `_${i + 1}. ${s}_`).join("\n");
+            const sent = await m.reply(
+                `*_${selected.title}_*\n\n_Current mode: ${currentMode}_\n\n_Reply with a number to update the mode._\n\n${modeOptions}`
+            );
+            settingsContext = { step: "mode", sender: m.sender, quotedId: sent.key.id, title: selected.title, env_var: selected.env_var };
+            return;
+        }
+
         const currentStatus = config[selected.env_var] ? "on" : "off";
         const statusOptions = ["on", "off"].map((s, i) => `_${i + 1}. ${s}_`).join("\n");
 
@@ -209,11 +223,27 @@ Sparky({
         settingsContext = { step: "status", sender: m.sender, quotedId: sent.key.id, title: selected.title, env_var: selected.env_var };
     }
 
+    else if (settingsContext.step === "mode" && m.quoted?.key?.id === settingsContext.quotedId) {
+        const mode = ["public", "private"][parseInt(m.text) - 1];
+        if (!mode) return;
+
+        config.WORK_TYPE = mode;
+        process.env.WORK_TYPE = mode;
+        try { await setData("bot", mode, "true", "WORK_TYPE"); } catch (e) {}
+        try { await app.setVar("WORK_TYPE", mode, m); } catch (e) {}
+
+        await m.reply(`_${settingsContext.title} set to: ${mode}._`);
+        settingsContext = null;
+    }
+
     else if (settingsContext.step === "status" && m.quoted?.key?.id === settingsContext.quotedId) {
         const status = ["on", "off"][parseInt(m.text) - 1];
         if (!status) return;
 
-        await app.setVar(settingsContext.env_var, status === "on" ? "true" : "false");
+        const boolStr = status === "on" ? "true" : "false";
+        config[settingsContext.env_var] = status === "on";
+        process.env[settingsContext.env_var] = boolStr;
+        await app.setVar(settingsContext.env_var, boolStr);
 
         await m.reply(`_${settingsContext.title} ${status === "on" ? "enabled." : "disabled."}_`);
 
@@ -233,7 +263,7 @@ async ({ m, args, client }) => {
         (m.mentions.length > 0 ? m.mentions[0].split("@")[0] : "") || 
         (args[0] ? args[0] : "");
 
-    if (!newSudo) return await m.reply("*Need reply/mention/number*");
+    if (!newSudo) return await m.reply("_Need reply/mention/number_");
 
     newSudo = newSudo.replace(/[^0-9]/g, "");
 
@@ -267,7 +297,7 @@ async ({ m, args, client }) => {
         ((m.mentions?.length ?? 0) > 0 ? m.mentions[0].split("@")[0] : "") ||
         (args[0] ? args[0] : "");
 
-    if (!delSudo) return await m.reply("*Need reply/mention/number*");
+    if (!delSudo) return await m.reply("_Need reply/mention/number_");
 
     delSudo = delSudo.replace(/[^0-9]/g, "");
 
@@ -301,9 +331,9 @@ async ({ m }) => {
     }
 
     let mentionList = sudoList.map(num => `${num}@s.whatsapp.net`);
-    let textList = sudoList.map((num, i) => `${i + 1}. ${num}`).join("\n");
+    let textList = sudoList.map((num, i) => `• _*${i + 1}.* ${num}_`).join("\n");
 
-    await m.reply(`*Current SUDO Users:*\n\n${textList}`, {
+    await m.reply(`_*Current SUDO Users:*_\n\n${textList}`, {
         mentions: mentionList
     });
 });

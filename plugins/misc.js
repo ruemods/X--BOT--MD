@@ -63,3 +63,20 @@ Sparky({
 	}) => {
 		return await m.reply(`https://wa.me/${m?.quoted ? m?.quoted?.sender?.split("@")[0] : m?.sender?.split("@")[0]}${args ? `?text=${args}` : ''}`);
 	});
+
+Sparky({
+	name: "save",
+	fromMe: true,
+	category: "misc",
+	desc: "Save quoted message to your personal chat / DM"
+}, async ({ m, client }) => {
+	if (!m.quoted) return await m.reply("_Reply to any message to save it!_");
+	const targetJid = client.user.id.split(':')[0] + '@s.whatsapp.net';
+	try {
+		await m.forwardMessage(targetJid, m.quoted.message);
+		return await m.react('💾');
+	} catch (e) {
+		console.error("Save error:", e);
+		return await m.reply("_Failed to save message._");
+	}
+});
