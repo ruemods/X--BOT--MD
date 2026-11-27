@@ -257,7 +257,7 @@ async function connectWhatsApp() {
     }
 
     try {
-        if (config.SESSION_ID) {
+        if (config.SESSION_ID && !fs.existsSync('./lib/session/creds.json')) {
             try {
                 const parts = config.SESSION_ID.split(':');
                 const gistId = parts[1] || parts[0];
@@ -387,8 +387,12 @@ async function connectWhatsApp() {
             } else if (connection === 'close') {
                 const reason = new Boom(lastDisconnect?.error)?.output?.statusCode;
                 if (reason === DisconnectReason.connectionReplaced) {
-                    console.log('Connection replaced. Logout current session first.');
-                    await client.logout();
+                    console.error('Connection replaced: another instance is already running with this SESSION_ID. Stop the other instance or link a new SESSION_ID.');
+                    process.exit(1);
+                } else if (reason === DisconnectReason.loggedOut) {
+                    console.error('Session logged out from WhatsApp. Link a new SESSION_ID to reconnect.');
+                    try { fs.rmSync('./lib/session', { recursive: true, force: true }); } catch {}
+                    process.exit(1);
                 } else {
                     console.log('Connection closed. Reconnecting in 3s...');
                     await sleep(3000);
