@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>X-BOT-MD • Control Panel</title>
+  <link rel="stylesheet" href="/dashboard-assets/css/styles.css?v=4.0.5" />
+</head>
+<body>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Authentication View (Setup or Login) -->
+  <main id="auth-screen" class="auth-screen hidden">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-badge">X</div>
+        <div>
+          <h1>X-BOT-MD</h1>
+          <p class="muted">Bot Management Console</p>
+        </div>
+      </div>
+
+      <div id="auth-public-status" class="auth-status-strip">
+        <span class="dot" id="auth-status-dot"></span>
+        <span id="auth-status-text">Checking bot status...</span>
+      </div>
+
+      <!-- First-time setup -->
+      <form id="setup-form" class="auth-form hidden">
+        <h2>Owner Initial Setup</h2>
+        <p class="muted small">Create an owner password to secure your bot dashboard. Minimum 8 characters.</p>
+        <div id="setup-db-warn" class="alert alert-warn hidden">
+          MongoDB is currently disconnected. The password will remain in memory until reconnected.
+        </div>
+        <label class="field">
+          <span>New Owner Password</span>
+          <input type="password" id="setup-password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters" />
+        </label>
+        <label class="field">
+          <span>Confirm Password</span>
+          <input type="password" id="setup-password-confirm" autocomplete="new-password" minlength="8" required placeholder="Repeat password" />
+        </label>
+        <div id="setup-error" class="alert alert-error hidden"></div>
+        <button type="submit" class="btn btn-primary btn-full">Create Owner Account</button>
+      </form>
+
+      <!-- Login form -->
+      <form id="login-form" class="auth-form hidden">
+        <h2>Sign In</h2>
+        <p class="muted small">Enter your owner dashboard password to manage bot configuration, updates, and logs.</p>
+        <label class="field">
+          <span>Owner Password</span>
+          <input type="password" id="login-password" autocomplete="current-password" required placeholder="Enter owner password" />
+        </label>
+        <div id="login-error" class="alert alert-error hidden"></div>
+        <button type="submit" class="btn btn-primary btn-full">Sign In</button>
+      </form>
+    </div>
+  </main>
+
+  <!-- Authenticated Dashboard Shell -->
+  <div id="app-shell" class="app-shell hidden">
+    <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand-row">
+          <div class="brand-badge">X</div>
+          <div>
+            <div class="brand-name">X-BOT-MD</div>
+            <div class="brand-sub" id="sidebar-version">v4.0.0</div>
+          </div>
+        </div>
+        <button id="close-sidebar-btn" class="icon-btn mobile-only" aria-label="Close menu">&times;</button>
+      </div>
+
+      <nav class="nav-list" id="nav-list">
+        <button class="nav-item active" data-section="overview">
+          <span class="nav-icon">◉</span> Overview
+        </button>
+        <button class="nav-item" data-section="env">
+          <span class="nav-icon">🔑</span> Environment Variables
+        </button>
+        <button class="nav-item" data-section="bot-config">
+          <span class="nav-icon">⚙️</span> Bot Configuration
+        </button>
+        <button class="nav-item" data-section="updates">
+          <span class="nav-icon">↻</span> Update Manager
+        </button>
+        <button class="nav-item" data-section="cron-jobs">
+          <span class="nav-icon">⏱</span> Cron Jobs
+        </button>
+        <button class="nav-item" data-section="logs">
+          <span class="nav-icon">≡</span> Logs
+        </button>
+        <button class="nav-item" data-section="system">
+          <span class="nav-icon">🖥</span> System Information
+        </button>
+        <button class="nav-item" data-section="security">
+          <span class="nav-icon">🛡</span> Security Settings
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="platform-pill" id="sidebar-platform">Platform: ...</div>
+        <button id="logout-btn" class="btn btn-ghost btn-full">Sign Out</button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="open-sidebar-btn" class="icon-btn mobile-only" aria-label="Open menu">☰</button>
+          <h2 id="page-title">Overview</h2>
+        </div>
+        <div class="topbar-right">
+          <span class="status-pill" id="top-wa-status">
+            <span class="dot"></span>
+            <span id="top-wa-text">Connecting...</span>
+          </span>
+          <button id="refresh-now-btn" class="btn btn-secondary btn-sm">Refresh</button>
+        </div>
+      </header>
+
+      <div id="restart-banner" class="restart-banner hidden">
+        <div>
+          <strong>Restart Required:</strong> Changes to <span id="restart-keys-list"></span> require a bot restart to take full effect.
+        </div>
+        <button id="banner-restart-btn" class="btn btn-warning btn-sm">Restart Bot Now</button>
+      </div>
+
+      <main class="content" id="main-content">
+        <!-- Section 1: Overview -->
+        <section id="section-overview" class="page-section active">
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-label">Bot Status</div>
+              <div class="stat-value" id="ov-status">--</div>
+              <div class="stat-sub" id="ov-wa-user">WhatsApp session</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Version &amp; Mode</div>
+              <div class="stat-value" id="ov-version">--</div>
+              <div class="stat-sub" id="ov-mode">--</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Platform &amp; DB</div>
+              <div class="stat-value" id="ov-platform">--</div>
+              <div class="stat-sub" id="ov-db">--</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Uptime</div>
+              <div class="stat-value" id="ov-uptime">--</div>
+              <div class="stat-sub" id="ov-restarted">Started: --</div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h3>Runtime Metrics</h3>
+                <span class="muted small">Auto-refreshes every 5s</span>
+              </div>
+              <div class="metric-rows">
+                <div class="metric-row">
+                  <span>Process RSS Memory</span>
+                  <strong id="ov-rss">--</strong>
+                </div>
+                <div class="metric-row">
+                  <span>Heap Used / Total</span>
+                  <strong id="ov-heap">--</strong>
+                </div>
+                <div class="metric-row">
+                  <span>System Memory Used</span>
+                  <strong id="ov-sysmem">--</strong>
+                </div>
+                <div class="metric-row">
+                  <span>CPU Usage / Cores</span>
+                  <strong id="ov-cpu">--</strong>
+                </div>
+                <div class="metric-row">
+                  <span>Node.js Runtime</span>
+                  <strong id="ov-node">--</strong>
+                </div>
+                <div class="metric-row">
+                  <span>Loaded Plugins</span>
+                  <strong id="ov-plugins">--</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>Hosting &amp; Persistence</h3>
+              </div>
+              <p class="muted" id="ov-provider-note">Inspecting environment...</p>
+              <div class="badge-row" id="ov-capabilities"></div>
+              <div class="actions-row">
+                <button class="btn btn-secondary btn-sm" data-nav="env">Manage Env Vars</button>
+                <button class="btn btn-secondary btn-sm" data-nav="updates">Check Updates</button>
+                <button id="ov-restart-btn" class="btn btn-danger btn-sm">Restart Bot</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 2: Environment Variables -->
+        <section id="section-env" class="page-section">
+          <div class="card">
+            <div class="card-header wrap">
+              <div>
+                <h3>Environment Variable Manager</h3>
+                <p class="muted small" id="env-persistence-note">Allowlisted configuration schema with encrypted DB persistence and secret masking.</p>
+              </div>
+              <div class="toolbar">
+                <input type="search" id="env-search" class="input-sm" placeholder="Filter variables..." />
+                <label class="checkbox-inline">
+                  <input type="checkbox" id="env-sync-provider" />
+                  <span>Sync provider API if supported</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Variable</th>
+                    <th>Status</th>
+                    <th>Value</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="env-table-body">
+                  <tr><td colspan="4" class="muted center">Loading variables...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Add / Set Supported Variable</h3>
+            </div>
+            <form id="add-env-form" class="inline-form">
+              <select id="add-env-key" required></select>
+              <input type="text" id="add-env-value" placeholder="Enter value" />
+              <button type="submit" class="btn btn-primary">Save Variable</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- Section 3: Bot Configuration -->
+        <section id="section-bot-config" class="page-section">
+          <div class="card">
+            <div class="card-header wrap">
+              <div>
+                <h3>Bot Behavior &amp; Automation Settings</h3>
+                <p class="muted small">Changes persist to MongoDB and hot-reload immediately where supported.</p>
+              </div>
+              <button id="save-bot-config-btn" class="btn btn-primary">Save Bot Configuration</button>
+            </div>
+            <div id="bot-config-grid" class="config-grid"></div>
+          </div>
+        </section>
+
+        <!-- Section 4: Update Manager -->
+        <section id="section-updates" class="page-section">
+          <div class="card">
+            <div class="card-header wrap">
+              <div>
+                <h3>Update Manager</h3>
+                <p class="muted small">Platform-aware Git &amp; Cloud Deployment updates.</p>
+              </div>
+              <div class="toolbar">
+                <button id="check-updates-btn" class="btn btn-secondary">Check for Updates</button>
+                <button id="apply-updates-btn" class="btn btn-primary" disabled>Apply Update</button>
+              </div>
+            </div>
+
+            <div class="stats-grid compact">
+              <div class="stat-card">
+                <div class="stat-label">Current Version</div>
+                <div class="stat-value" id="upd-curr-ver">--</div>
+                <div class="stat-sub" id="upd-curr-sha">--</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Latest Available</div>
+                <div class="stat-value" id="upd-latest-ver">--</div>
+                <div class="stat-sub" id="upd-latest-sha">--</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Update Status</div>
+                <div class="stat-value" id="upd-status">--</div>
+                <div class="stat-sub" id="upd-last-check">Never checked</div>
+              </div>
+            </div>
+
+            <div id="upd-feedback" class="alert hidden"></div>
+
+            <div id="upd-commits-wrap" class="hidden">
+              <h4>Available Changes</h4>
+              <ul id="upd-commits-list" class="commit-list"></ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 4b: Cron Jobs / Keep-Alive Manager -->
+        <section id="section-cron-jobs" class="page-section">
+          <div class="card">
+            <div class="card-header wrap">
+              <div>
+                <div class="log-title-row">
+                  <h3>Keep-Alive Cron Jobs</h3>
+                  <span id="cron-worker-pill" class="stream-pill disconnected">
+                    <span class="dot offline"></span>
+                    <span id="cron-worker-text">KEEP-ALIVE SERVICE CHECKING...</span>
+                  </span>
+                </div>
+                <p class="muted small">Configure deployment health endpoints to monitor and keep active. Managed by the centralized X-BOT-MD Keep-Alive service.</p>
+              </div>
+              <div class="toolbar">
+                <button id="toggle-add-cron-btn" class="btn btn-primary btn-sm">+ Add URL</button>
+                <button id="refresh-cron-btn" class="btn btn-secondary btn-sm">Refresh</button>
+              </div>
+            </div>
+
+            <div id="cron-scheduler-alert" class="alert alert-warn">Connecting to centralized Keep-Alive service...</div>
+
+            <form id="add-cron-form" class="cron-add-form hidden">
+              <div class="cron-form-grid">
+                <label class="field">
+                  <span>Deployment URL</span>
+                  <input type="url" id="cron-url-input" placeholder="https://mybot.koyeb.app" required />
+                </label>
+                <label class="field">
+                  <span>Interval</span>
+                  <select id="cron-interval-input">
+                    <option value="1">Every 1 minute</option>
+                    <option value="2">Every 2 minutes</option>
+                  </select>
+                </label>
+              </div>
+              <div class="actions-row">
+                <button type="submit" id="save-cron-btn" class="btn btn-primary btn-sm">Save Health URL</button>
+                <button type="button" id="cancel-add-cron-btn" class="btn btn-ghost btn-sm">Cancel</button>
+                <span class="muted small">HTTP/HTTPS URLs only. The centralized service automatically appends <code>/health</code>.</span>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header wrap">
+              <h3>Configured Health Endpoints</h3>
+              <span class="muted small" id="cron-jobs-count">0 URLs configured</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Target URL</th>
+                    <th>Status &amp; HTTP</th>
+                    <th>Schedule</th>
+                    <th>Last / Next Ping</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="cron-jobs-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 5: Logs -->
+        <section id="section-logs" class="page-section">
+          <div class="card">
+            <div class="card-header wrap">
+              <div>
+                <div class="log-title-row">
+                  <h3>Live Application Logs</h3>
+                  <span id="log-stream-pill" class="stream-pill disconnected">
+                    <span class="dot offline"></span>
+                    <span id="log-stream-text">DISCONNECTED</span>
+                  </span>
+                </div>
+                <p class="muted small" id="log-retention-note">Real-time SSE stream (logs kept for max 1 hour, then auto-deleted). Secrets and tokens are automatically redacted.</p>
+              </div>
+              <div class="toolbar">
+                <select id="log-level" class="input-sm">
+                  <option value="all">All Levels</option>
+                  <option value="info">Info</option>
+                  <option value="warn">Warnings</option>
+                  <option value="error">Errors</option>
+                  <option value="debug">Debug</option>
+                </select>
+                <input type="search" id="log-search" class="input-sm" placeholder="Search logs..." />
+                <button id="load-older-logs-btn" class="btn btn-secondary btn-sm">Load Older</button>
+                <button id="pause-logs-btn" class="btn btn-secondary btn-sm">Pause</button>
+                <button id="reconnect-logs-btn" class="btn btn-secondary btn-sm">Reconnect</button>
+                <button id="jump-bottom-btn" class="btn btn-ghost btn-sm">Bottom</button>
+                <button id="clear-logs-btn" class="btn btn-ghost btn-sm">Clear</button>
+              </div>
+            </div>
+            <div id="log-viewer" class="log-viewer"></div>
+          </div>
+        </section>
+
+        <!-- Section 6: System Information -->
+        <section id="section-system" class="page-section">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header"><h3>Host &amp; Environment</h3></div>
+              <div id="sys-host-rows" class="metric-rows"></div>
+            </div>
+            <div class="card">
+              <div class="card-header"><h3>Platform Integration Details</h3></div>
+              <div id="sys-platform-rows" class="metric-rows"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 7: Security Settings -->
+        <section id="section-security" class="page-section">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header"><h3>Change Owner Password</h3></div>
+              <form id="change-password-form" class="stack-form">
+                <label class="field">
+                  <span>Current Password</span>
+                  <input type="password" id="sec-curr-pw" autocomplete="current-password" required />
+                </label>
+                <label class="field">
+                  <span>New Password (min 8 chars)</span>
+                  <input type="password" id="sec-new-pw" autocomplete="new-password" minlength="8" required />
+                </label>
+                <label class="field">
+                  <span>Confirm New Password</span>
+                  <input type="password" id="sec-conf-pw" autocomplete="new-password" minlength="8" required />
+                </label>
+                <button type="submit" class="btn btn-primary">Update Password</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h3>Active Security Controls</h3></div>
+              <ul class="security-list">
+                <li><strong>Password Hashing:</strong> Per-user random salt + Node <code>scrypt</code> + timing-safe compare</li>
+                <li><strong>Sessions:</strong> HMAC-SHA256 signed <code>HttpOnly</code>, <code>SameSite=Lax</code> cookies (<code>Secure</code> on HTTPS)</li>
+                <li><strong>CSRF Protection:</strong> Session-bound <code>X-CSRF-Token</code> + same-origin validation on all writes</li>
+                <li><strong>Rate Limiting:</strong> Brute-force throttling on login/setup &amp; API throttling</li>
+                <li><strong>Secret Protection:</strong> Explicit config allowlist; secrets masked &amp; scrubbed from logs</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Edit Variable Modal -->
+  <div id="edit-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-key-title">Edit Variable</h3>
+        <button id="modal-close-btn" class="icon-btn">&times;</button>
+      </div>
+      <p id="modal-key-desc" class="muted small"></p>
+      <form id="edit-modal-form" class="stack-form">
+        <input type="hidden" id="modal-key-name" />
+        <label class="field">
+          <span>New Value</span>
+          <input type="text" id="modal-key-input" />
+        </label>
+        <div id="modal-restart-note" class="alert alert-warn hidden">
+          Updating this key requires restarting the bot for full effect.
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="modal-cancel-btn" class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/dashboard-assets/js/api.js?v=4.0.4"></script>
+  <script src="/dashboard-assets/js/app.js?v=4.0.4"></script>
+</body>
+</html>

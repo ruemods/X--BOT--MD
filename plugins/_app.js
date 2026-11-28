@@ -1,5 +1,5 @@
-const {Sparky, setData} = require('../lib');
-const {getString} = require('./pluginsCore');
+const { Sparky, setData } = require('../lib');
+const { getString } = require('./pluginsCore');
 const appClient = require('./pluginsCore/app.js');
 const app = new appClient();
 const config = require("../config");
@@ -90,10 +90,10 @@ Sparky({
                         const status = await app.deploymentInfo();
                         if (status && ["STARTING", "BUILD_IN_PROGRESS", "DEPLOYING", "UPDATE_IN_PROGRESS"].includes(String(status).toUpperCase())) {
                             clearInterval(timer);
-                            await m.reply(`_*Cloud deployment status: ${status}*_`).catch(() => {});
+                            await m.reply(`_*Cloud deployment status: ${status}*_`).catch(() => { });
                             return;
                         }
-                    } catch {}
+                    } catch { }
                     if (attempts >= 4) {
                         clearInterval(timer);
                     }
@@ -145,79 +145,79 @@ Sparky({
 
 
 Sparky({
-		name: "delvar",
-		fromMe: true,
-		desc: lang.DELVAR_DESC,
-		category: "app",
-	},
-	async ({
-		m,
-		args
-	}) => {
-		if (!args) return await m.reply(lang.DELVAR_ALERT.replace("{}", m.prefix));
-		const delVariable = await app.deleteVar(args.trim().toUpperCase());
-		return await m.reply(delVariable ? lang.DELVAR_SUCCESS.replace("{}", args.trim().toUpperCase()) : lang.DELVAR_NOTFOUND.replace("{}", args.trim().toUpperCase()));
-	});
-
-
-Sparky({
-		name: "getvar",
-		fromMe: true,
-		desc: lang.GETVAR_DESC,
-		category: "app",
-	},
-	async ({
-		m,
-		args
-	}) => {
-		if (!args) return await m.reply(lang.GETVAR_ALERT.replace("{}", m.prefix));
-		const getVariables = await app.getVars();
-		const vars = getVariables.find(i => i.key === args.toUpperCase());
-		return await m.reply(`_${vars.key}: ${vars.value}_`);
-	});
-	
-	
-Sparky({
-		name: "getallvars",
-		fromMe: true,
-		desc: lang.GETALLVARS_DESC,
-		category: "app",
-	},
-	async ({
-		m
-	}) => {
-		const getVariables = await app.getVars();
-		const vars = getVariables.map((e, i)=> `\`\`\`${i + 1}. ${e.key}: ${e.value}\`\`\``).join('\n');
-		return await m.reply(vars);
-	});
-
-
-Sparky({
-	name: "mode",
-	fromMe: true,
-	desc: "Change bot mode to public or private",
-	category: "app",
+    name: "delvar",
+    fromMe: true,
+    desc: lang.DELVAR_DESC,
+    category: "app",
 },
-async ({ m, args }) => {
-	const newMode = (args || "").toLowerCase().trim();
-	if (newMode === "public" || newMode === "private") {
-		config.WORK_TYPE = newMode;
-		process.env.WORK_TYPE = newMode;
-		try {
-			await setData("bot", newMode, "true", "WORK_TYPE");
-		} catch (e) {
-			console.error("Failed to save WORK_TYPE to database:", e.message);
-		}
-		try {
-			await app.setVar("WORK_TYPE", newMode, m);
-		} catch (e) {
-			console.error("Failed to setVar WORK_TYPE:", e.message);
-		}
-		return await m.reply(`_Mode successfully changed to: ${newMode}_`);
-	} else {
-		return await m.reply(`_*Mode manager*_\n_Current mode: ${config.WORK_TYPE || "public"}_\n_Use .mode public/private_`);
-	}
-});
+    async ({
+        m,
+        args
+    }) => {
+        if (!args) return await m.reply(lang.DELVAR_ALERT.replace("{}", m.prefix));
+        const delVariable = await app.deleteVar(args.trim().toUpperCase());
+        return await m.reply(delVariable ? lang.DELVAR_SUCCESS.replace("{}", args.trim().toUpperCase()) : lang.DELVAR_NOTFOUND.replace("{}", args.trim().toUpperCase()));
+    });
+
+
+Sparky({
+    name: "getvar",
+    fromMe: true,
+    desc: lang.GETVAR_DESC,
+    category: "app",
+},
+    async ({
+        m,
+        args
+    }) => {
+        if (!args) return await m.reply(lang.GETVAR_ALERT.replace("{}", m.prefix));
+        const getVariables = await app.getVars();
+        const vars = getVariables.find(i => i.key === args.toUpperCase());
+        return await m.reply(`_${vars.key}: ${vars.value}_`);
+    });
+
+
+Sparky({
+    name: "getallvars",
+    fromMe: true,
+    desc: lang.GETALLVARS_DESC,
+    category: "app",
+},
+    async ({
+        m
+    }) => {
+        const getVariables = await app.getVars();
+        const vars = getVariables.map((e, i) => `\`\`\`${i + 1}. ${e.key}: ${e.value}\`\`\``).join('\n');
+        return await m.reply(vars);
+    });
+
+
+Sparky({
+    name: "mode",
+    fromMe: true,
+    desc: "Change bot mode to public or private",
+    category: "app",
+},
+    async ({ m, args }) => {
+        const newMode = (args || "").toLowerCase().trim();
+        if (newMode === "public" || newMode === "private") {
+            config.WORK_TYPE = newMode;
+            process.env.WORK_TYPE = newMode;
+            try {
+                await setData("bot", newMode, "true", "WORK_TYPE");
+            } catch (e) {
+                console.error("Failed to save WORK_TYPE to database:", e.message);
+            }
+            try {
+                await app.setVar("WORK_TYPE", newMode, m);
+            } catch (e) {
+                console.error("Failed to setVar WORK_TYPE:", e.message);
+            }
+            return await m.reply(`_Mode successfully changed to: ${newMode}_`);
+        } else {
+            return await m.reply(`_*Mode manager*_\n_Current mode: ${config.WORK_TYPE || "public"}_\n_Use .mode public/private_`);
+        }
+    });
 
 
 const settingsMenu = [
@@ -239,7 +239,7 @@ Sparky({
     category: "downloader",
 }, async ({ m }) => {
     const menu = settingsMenu.map((e, i) => `_${i + 1}. ${e.title}_`).join("\n");
-    const sent = await m.reply(`*_Settings Configuration Menu_*\n\n${menu}\n\n_Reply with a number to continue._`);
+    const sent = await m.reply(`*Settings Configuration Menu*\n\n${menu}\n\n_Reply with a number to continue._`);
     settingsContext = { step: "menu", sender: m.sender, quotedId: sent.key.id };
 });
 
@@ -279,8 +279,8 @@ Sparky({
 
         config.WORK_TYPE = mode;
         process.env.WORK_TYPE = mode;
-        try { await setData("bot", mode, "true", "WORK_TYPE"); } catch (e) {}
-        try { await app.setVar("WORK_TYPE", mode, m); } catch (e) {}
+        try { await setData("bot", mode, "true", "WORK_TYPE"); } catch (e) { }
+        try { await app.setVar("WORK_TYPE", mode, m); } catch (e) { }
 
         await m.reply(`_${settingsContext.title} set to: ${mode}._`);
         settingsContext = null;
@@ -307,33 +307,33 @@ Sparky({
     desc: lang.SETSUDO,
     category: "app",
 },
-async ({ m, args, client }) => {
-    let newSudo =
-        (m.quoted?.sender?.split("@")[0]) || 
-        (m.mentions.length > 0 ? m.mentions[0].split("@")[0] : "") || 
-        (args[0] ? args[0] : "");
+    async ({ m, args, client }) => {
+        let newSudo =
+            (m.quoted?.sender?.split("@")[0]) ||
+            (m.mentions.length > 0 ? m.mentions[0].split("@")[0] : "") ||
+            (args[0] ? args[0] : "");
 
-    if (!newSudo) return await m.reply("_Need reply/mention/number_");
+        if (!newSudo) return await m.reply("_Need reply/mention/number_");
 
-    newSudo = newSudo.replace(/[^0-9]/g, "");
+        newSudo = newSudo.replace(/[^0-9]/g, "");
 
-    let oldSudo = config.SUDO?.split(",") || [];
-    if (oldSudo.includes(newSudo)) {
-        return await m.reply("_User is already a sudo_");
-    }
+        let oldSudo = config.SUDO?.split(",") || [];
+        if (oldSudo.includes(newSudo)) {
+            return await m.reply("_User is already a sudo_");
+        }
 
-    oldSudo.push(newSudo);
-    let setSudo = oldSudo
-        .map(x => (typeof x === "number" ? x.toString() : x.replace(/[^0-9]/g, "")))
-        .join(",");
+        oldSudo.push(newSudo);
+        let setSudo = oldSudo
+            .map(x => (typeof x === "number" ? x.toString() : x.replace(/[^0-9]/g, "")))
+            .join(",");
 
-    await client.sendMessage(m.jid, {
-        text: `_Added @${newSudo} as sudo_`,
-        mentions: [`${newSudo}@s.whatsapp.net`],
+        await client.sendMessage(m.jid, {
+            text: `_Added @${newSudo} as sudo_`,
+            mentions: [`${newSudo}@s.whatsapp.net`],
+        });
+
+        await app.setVar("SUDO", setSudo, m);
     });
-
-    await app.setVar("SUDO", setSudo, m);
-});
 
 Sparky({
     name: "delsudo",
@@ -341,31 +341,31 @@ Sparky({
     desc: "Remove a sudo user",
     category: "app",
 },
-async ({ m, args, client }) => {
-    let delSudo =
-        (m.quoted?.sender?.split("@")[0]) ||
-        ((m.mentions?.length ?? 0) > 0 ? m.mentions[0].split("@")[0] : "") ||
-        (args[0] ? args[0] : "");
+    async ({ m, args, client }) => {
+        let delSudo =
+            (m.quoted?.sender?.split("@")[0]) ||
+            ((m.mentions?.length ?? 0) > 0 ? m.mentions[0].split("@")[0] : "") ||
+            (args[0] ? args[0] : "");
 
-    if (!delSudo) return await m.reply("_Need reply/mention/number_");
+        if (!delSudo) return await m.reply("_Need reply/mention/number_");
 
-    delSudo = delSudo.replace(/[^0-9]/g, "");
+        delSudo = delSudo.replace(/[^0-9]/g, "");
 
-    let oldSudo = config.SUDO?.split(",") || [];
-    if (!oldSudo.includes(delSudo)) {
-        return await m.reply("_User is not a sudo_");
-    }
+        let oldSudo = config.SUDO?.split(",") || [];
+        if (!oldSudo.includes(delSudo)) {
+            return await m.reply("_User is not a sudo_");
+        }
 
-    oldSudo = oldSudo.filter(num => num !== delSudo);
-    let setSudo = oldSudo.join(",");
+        oldSudo = oldSudo.filter(num => num !== delSudo);
+        let setSudo = oldSudo.join(",");
 
-    await client.sendMessage(m.jid, {
-        text: `_Removed @${delSudo} from sudo_`,
-        mentions: [`${delSudo}@s.whatsapp.net`],
+        await client.sendMessage(m.jid, {
+            text: `_Removed @${delSudo} from sudo_`,
+            mentions: [`${delSudo}@s.whatsapp.net`],
+        });
+
+        await app.setVar("SUDO", setSudo, m);
     });
-
-    await app.setVar("SUDO", setSudo, m);
-});
 
 Sparky({
     name: "getsudo",
@@ -373,17 +373,17 @@ Sparky({
     desc: "Show all current sudo users",
     category: "app",
 },
-async ({ m }) => {
-    let sudoList = config.SUDO?.split(",").filter(x => x.trim() !== "") || [];
+    async ({ m }) => {
+        let sudoList = config.SUDO?.split(",").filter(x => x.trim() !== "") || [];
 
-    if (sudoList.length === 0) {
-        return await m.reply("_No sudo users found_");
-    }
+        if (sudoList.length === 0) {
+            return await m.reply("_No sudo users found_");
+        }
 
-    let mentionList = sudoList.map(num => `${num}@s.whatsapp.net`);
-    let textList = sudoList.map((num, i) => `• _*${i + 1}.* ${num}_`).join("\n");
+        let mentionList = sudoList.map(num => `${num}@s.whatsapp.net`);
+        let textList = sudoList.map((num, i) => `• _*${i + 1}.* ${num}_`).join("\n");
 
-    await m.reply(`_*Current SUDO Users:*_\n\n${textList}`, {
-        mentions: mentionList
+        await m.reply(`_*Current SUDO Users:*_\n\n${textList}`, {
+            mentions: mentionList
+        });
     });
-});

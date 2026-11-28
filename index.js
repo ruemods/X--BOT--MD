@@ -14,7 +14,6 @@ const config = require('./config');
 const mongoose = require("mongoose");
 const http = require('http');
 const express = require('express');
-const cron = require('node-cron');
 const P = require('pino');
 const fs = require('fs');
 const path = require('path');
@@ -53,6 +52,8 @@ const {
 } = require('./lib');
 const { initScheduler } = require('./lib/scheduler');
 const { saveContact } = require("./lib/database/contacts");
+const { attachDashboard, updateDashboardRuntime, applyPersistedConfigOnBoot, flushLogs, ensureLogRetention } = require('./lib/dashboard');
+const healthHandler = require('./lib/dashboard/routes/health');
 
 const sleep = ms => new Promise(res => setTimeout(res, ms));
 
@@ -72,6 +73,12 @@ mongoose.connect(rawDbUrl, {
     socketTimeoutMS: 45000,
 }).then(() => {
     console.log("MongoDB connection established successfully.");
+    if (typeof ensureLogRetention === 'function') {
+        ensureLogRetention().catch(() => {});
+    }
+    if (typeof flushLogs === 'function') {
+        flushLogs().catch(() => {});
+    }
 }).catch((err) => {
     console.error("MongoDB connection failed:", err.message);
 });
@@ -84,35 +91,15 @@ const DATABASE = mongoose.connection;
 const app = express();
 const PORT = process.env.PORT || config.PORT || 8080;
 
-app.get('/', (req, res) => {
-    res.json({
-        status: "Active",
-        bot: "X-BOT-MD",
-        version: config.VERSION || "4.0.0",
-        mode: config.WORK_TYPE || "public",
-        uptime: Math.floor(process.uptime())
-    });
-});
+app.get('/health', healthHandler);
 
-app.get('/health', (req, res) => {
-    res.json({
-        status: "healthy",
-        timestamp: Date.now(),
-        uptime: Math.floor(process.uptime()),
-        database: mongoose.connection.readyState === 1 ? "connected" : "disconnected"
-    });
-});
-
-
+attachDashboard(app);
 
 const PLATFORMCHECK = detectPlatform();
 console.log(`Running on platform: ${PLATFORMCHECK}`);
 
 let server = null;
-const SHOULD_BIND_PORT = Boolean(
-    process.env.PORT ||
-    ["KOYEB", "RENDER", "HEROKU", "RAILWAY", "FLY_IO", "DIGITALOCEAN", "DOCKER"].includes(PLATFORMCHECK)
-);
+const SHOULD_BIND_PORT = process.env.DISABLE_DASHBOARD !== "true";
 
 // Keep-alive HTTP server for cloud/container platforms
 if (SHOULD_BIND_PORT) {
@@ -123,13 +110,6 @@ if (SHOULD_BIND_PORT) {
     server.listen(PORT, '0.0.0.0', () => {
         console.log(`Connected to Server -- Port: ${PORT}`);
     });
-    if (PLATFORMCHECK === "KOYEB" || PLATFORMCHECK === "RENDER") {
-        cron.schedule('*/5 * * * *', async () => {
-            try {
-                await axios.get(`http://127.0.0.1:${PORT}/health`, { timeout: 5000 });
-            } catch (e) { }
-        });
-    }
 }
 
 // ==========================================
@@ -148,6 +128,9 @@ async function gracefulShutdown(signal) {
     try {
         if (typeof flushActivityBuffer === 'function') {
             await flushActivityBuffer();
+        }
+        if (typeof flushLogs === 'function') {
+            await flushLogs();
         }
         if (server) {
             server.close();
@@ -236,6 +219,7 @@ function loadAllPlugins() {
         }
     });
     pluginsLoaded = true;
+    updateDashboardRuntime({ pluginsCount: pluginFiles.length });
     console.log(`Loaded ${pluginFiles.length} plugins.`);
 }
 
@@ -282,6 +266,7 @@ async function syncBotSettings() {
         await initChatbotStates().catch((cbErr) => {
             console.error("Chatbot states init error:", cbErr.message);
         });
+        await applyPersistedConfigOnBoot();
     } catch (error) {
         console.error("Database initialization error:", error.message);
     }
@@ -293,14 +278,14 @@ async function connectWhatsApp() {
     }
 
     try {
-        if (config.SESSION_ID && !fs.existsSync('./lib/session/creds.json')) {
+        if (config.SESSION_ID) {
             try {
                 const parts = config.SESSION_ID.split(':');
                 const gistId = parts[1] || parts[0];
                 const sessionfile = await axios.get(`https://gist.github.com/ESWIN-SPERKY/${gistId}/raw`, { timeout: 15000 });
                 let data = sessionfile.data;
                 if (typeof data === 'string') {
-                    try { data = JSON.parse(data); } catch {}
+                    try { data = JSON.parse(data); } catch { }
                 }
                 if (data && typeof data === 'object') {
                     Object.keys(data).forEach((key) => {
@@ -383,6 +368,10 @@ async function connectWhatsApp() {
             if (connection === 'connecting') {
                 console.log('Connecting to WhatsApp...');
             } else if (connection === 'open') {
+                updateDashboardRuntime({
+                    whatsappConnected: true,
+                    whatsappUser: client?.user?.id ? client.user.id.split(':')[0] : null
+                });
                 if (client?.user) {
                     setBotId({
                         id: client.user.id,
@@ -428,13 +417,14 @@ async function connectWhatsApp() {
                     } catch (smErr) { }
                 }
             } else if (connection === 'close') {
+                updateDashboardRuntime({ whatsappConnected: false });
                 const reason = new Boom(lastDisconnect?.error)?.output?.statusCode;
                 if (reason === DisconnectReason.connectionReplaced) {
                     console.error('Connection replaced: another instance is already running with this SESSION_ID. Stop the other instance or link a new SESSION_ID.');
                     process.exit(1);
                 } else if (reason === DisconnectReason.loggedOut) {
                     console.error('Session logged out from WhatsApp. Link a new SESSION_ID to reconnect.');
-                    try { fs.rmSync('./lib/session', { recursive: true, force: true }); } catch {}
+                    try { fs.rmSync('./lib/session', { recursive: true, force: true }); } catch { }
                     process.exit(1);
                 } else {
                     console.log('Connection closed. Reconnecting in 3s...');
