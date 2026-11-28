@@ -39,6 +39,7 @@ Sparky({
     }
 
     try {
+        await m.reply("_Checking GitHub for updates..._");
         const check = await app.checkForUpdates();
 
         if (!check.ok) {
@@ -47,28 +48,32 @@ Sparky({
             );
         }
 
+        const currCommitLabel = check.currentCommit || "untracked";
+        const latestCommitLabel = check.latestCommit || "unknown";
+
         if (check.upToDate) {
             const verInfo = check.currentCommit
                 ? `v${check.currentVersion} (${check.currentCommit})`
                 : `v${check.currentVersion}`;
             return await m.reply(
                 "```Bot is already up-to-date!```" +
-                `\n\n• _*Platform:* ${app.platform}_\n• _*Current Version:* ${verInfo}_`
+                `\n\n• _*Platform:* ${app.platform}_` +
+                `\n• _*Branch:* ${check.branch || "main"}_` +
+                `\n• _*Installed commit:* ${currCommitLabel}_` +
+                `\n• _*Latest GitHub commit:* ${latestCommitLabel}_` +
+                `\n• _*Current Version:* ${verInfo}_`
             );
         }
 
-        const currInfo = check.currentCommit
-            ? `v${check.currentVersion} (${check.currentCommit})`
-            : `v${check.currentVersion}`;
-        const latestInfo = check.latestCommit
-            ? `v${check.latestVersion} (${check.latestCommit})`
-            : `v${check.latestVersion}`;
+        const currInfo = `v${check.currentVersion} (${currCommitLabel})`;
+        const latestInfo = `v${check.latestVersion} (${latestCommitLabel})`;
 
         let updateSummary =
             `*_New updates available!_*\n\n` +
             `• _*Platform:* ${app.platform}_\n` +
-            `• _*Current:* ${currInfo}_\n` +
-            `• _*Latest:* ${latestInfo}_\n\n` +
+            `• _*Branch:* ${check.branch || "main"}_\n` +
+            `• _*Installed commit:* ${currInfo}_\n` +
+            `• _*Latest GitHub commit:* ${latestInfo}_\n\n` +
             formatCommits(check.commits);
 
         if (action !== "now") {
@@ -77,7 +82,7 @@ Sparky({
             );
         }
 
-        await m.reply(`_*Updating on ${app.platform}... Please wait.*_`);
+        await m.reply(`_*New update detected! Updating on ${app.platform}... Please wait.*_`);
         const result = await app.applyUpdate(check);
         await m.reply(result.message || "_Update finished._");
 

@@ -3,17 +3,23 @@ const { default: axios } = require("axios");
 const simpleGit = require("simple-git");
 const { exec } = require("child_process");
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const { detectPlatform } = require("./utils");
+const {
+  formatGithubError,
+  sanitizeMessage,
+  parseAndExtractZip,
+  readVersionMetadata,
+  writeVersionMetadata,
+  applyExtractedSourceWithBackup,
+} = require("../../lib/updater");
 
 const LOCAL_ENV_PLATFORMS = new Set(["VPS", "TERMUX", "LINUX", "CODESPACES", "REPLIT", "CODESANDBOX", "AWS"]);
 const CLOUD_CONTAINER_PLATFORMS = new Set(["DOCKER", "RAILWAY", "FLY_IO", "DIGITALOCEAN"]);
 
 function sanitizeError(err) {
-  const msg = String(err?.response?.data?.message || err?.message || err || "Unknown error");
-  return msg
-    .replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, "$1***")
-    .replace(/(https?:\/\/)[^:@\s]+:[^@\s]+@/gi, "$1***:***@");
+  return sanitizeMessage(err);
 }
 
 function parseGithubSlug(repoUrl) {
@@ -135,6 +141,82 @@ class appClient {
     return { branch, remoteName, repoSlug };
   }
 
+  getVersionMeta() {
+    return readVersionMetadata(this.cwd, this.fs);
+  }
+
+  getGithubHeaders(extra = {}) {
+    const headers = {
+      "User-Agent": "X-BOT-MD-Updater",
+      Accept: "application/vnd.github+json",
+      "Cache-Control": "no-cache",
+      Pragma: "no-cache",
+      ...extra,
+    };
+    const token = String(this.config.GITHUB_TOKEN || this.env.GITHUB_TOKEN || this.env.GH_TOKEN || "").trim();
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    return headers;
+  }
+
+  async resolveNonGitTarget(pkgMeta) {
+    const meta = this.getVersionMeta();
+    const repoSlug =
+      parseGithubSlug(this.config.GITHUB_REPO || this.env.GITHUB_REPO) ||
+      this.config.GITHUB_REPO ||
+      this.env.GITHUB_REPO ||
+      meta?.repository ||
+      pkgMeta.repoSlug;
+
+    let branch = String(
+      this.config.GITHUB_BRANCH ||
+        this.env.GITHUB_BRANCH ||
+        this.env.UPDATE_BRANCH ||
+        ""
+    ).trim();
+
+    if (!branch && repoSlug) {
+      try {
+        const repoRes = await this.http.get(`https://api.github.com/repos/${repoSlug}`, {
+          timeout: 10000,
+          headers: this.getGithubHeaders(),
+        });
+        if (repoRes?.data?.default_branch) {
+          branch = String(repoRes.data.default_branch).trim();
+        }
+      } catch (err) {
+        // Re-throw fatal auth/not-found/rate-limit errors instead of masking with wrong branch
+        if ([401, 403, 404].includes(err?.response?.status)) {
+          throw err;
+        }
+      }
+    }
+
+    if (!branch) {
+      branch = meta?.branch || "main";
+    }
+
+    const currentFullCommit = (
+      meta?.commit ||
+      this.env.SOURCE_COMMIT ||
+      this.env.RENDER_GIT_COMMIT ||
+      this.env.KOYEB_GIT_SHA ||
+      this.env.RAILWAY_GIT_COMMIT_SHA ||
+      this.env.GIT_COMMIT ||
+      ""
+    )
+      .trim()
+      .toLowerCase();
+
+    return {
+      repoSlug,
+      branch,
+      currentFullCommit,
+      trackingSource: meta?.commit ? "version-meta" : currentFullCommit ? "env-sha" : "untracked",
+    };
+  }
+
   async checkForUpdates() {
     const pkgMeta = this.readPackageMeta();
     const currentVersion = pkgMeta.version;
@@ -145,22 +227,55 @@ class appClient {
         const { branch, remoteName, repoSlug } = await this.getGitBranchAndRemote();
         await this.git.fetch(remoteName, branch);
 
-        let currentCommit = "";
-        let latestCommit = "";
-        try {
-          currentCommit = String(await this.git.revparse(["--short", "HEAD"])).trim();
-          latestCommit = String(await this.git.revparse(["--short", `${remoteName}/${branch}`])).trim();
-        } catch {}
+        const currentFullCommit = String(await this.git.revparse(["HEAD"])).trim().toLowerCase();
+        const latestFullCommit = String(await this.git.revparse([`${remoteName}/${branch}`])).trim().toLowerCase();
 
-        let logResult;
-        try {
-          logResult = await this.git.log([`HEAD..${remoteName}/${branch}`]);
-        } catch {
-          logResult = await this.git.log([`${branch}..${remoteName}/${branch}`]);
+        if (!currentFullCommit || !latestFullCommit) {
+          return {
+            ok: false,
+            hasGitRepo: true,
+            platform: this.platform,
+            currentVersion,
+            error: "Unable to resolve local or remote Git commit SHA.",
+          };
         }
 
+        const currentCommit = currentFullCommit.slice(0, 7);
+        const latestCommit = latestFullCommit.slice(0, 7);
+        const commitsEqual = currentFullCommit === latestFullCommit;
+
+        let behindCount = commitsEqual ? 0 : 1;
+        if (!commitsEqual) {
+          try {
+            const rawCount = await this.git.raw(["rev-list", "--count", `${currentFullCommit}..${latestFullCommit}`]);
+            const parsedCount = parseInt(String(rawCount).trim(), 10);
+            if (!Number.isNaN(parsedCount)) behindCount = parsedCount;
+          } catch {}
+        }
+
+        let logResult = { total: 0, all: [] };
+        if (!commitsEqual && behindCount > 0) {
+          try {
+            logResult = await this.git.log([`${currentFullCommit}..${latestFullCommit}`]);
+          } catch {
+            try {
+              logResult = await this.git.log([`HEAD..${remoteName}/${branch}`]);
+            } catch {
+              logResult = { total: 1, all: [{ hash: latestCommit, message: `Update available (${latestCommit})`, date: "" }] };
+            }
+          }
+          if ((!logResult.all || logResult.all.length === 0) && behindCount > 0) {
+            try {
+              const latestInfo = await this.git.log(["-n", "5", latestFullCommit]);
+              logResult = latestInfo;
+            } catch {}
+          }
+        }
+
+        const upToDate = commitsEqual || behindCount === 0;
+
         let latestVersion = currentVersion;
-        if (logResult.total > 0) {
+        if (!upToDate) {
           try {
             const remotePkgRaw = await this.git.show([`${remoteName}/${branch}:package.json`]);
             latestVersion = JSON.parse(remotePkgRaw).version || currentVersion;
@@ -172,7 +287,7 @@ class appClient {
           source: "git",
           hasGitRepo: true,
           platform: this.platform,
-          upToDate: logResult.total === 0,
+          upToDate,
           branch,
           remoteName,
           repoSlug: repoSlug || pkgMeta.repoSlug,
@@ -180,12 +295,16 @@ class appClient {
           latestVersion,
           currentCommit,
           latestCommit,
-          commits: logResult.all || [],
+          currentFullCommit,
+          latestFullCommit,
+          commits: upToDate ? [] : logResult.all || [],
         };
       }
 
-      // Non-git environment (e.g. Docker containers on Koyeb/Render without .git)
-      const slug = pkgMeta.repoSlug;
+      // Non-git environment (e.g. Docker containers, Koyeb/Render, or extracted ZIP installs)
+      const resolved = await this.resolveNonGitTarget(pkgMeta);
+      const slug = resolved.repoSlug;
+      const branch = resolved.branch;
       if (!slug) {
         return {
           ok: false,
@@ -196,43 +315,112 @@ class appClient {
         };
       }
 
-      const headers = { "User-Agent": "X-BOT-MD-Updater" };
+      const headers = this.getGithubHeaders();
       const [commitsRes, pkgRes] = await Promise.all([
-        this.http.get(`https://api.github.com/repos/${slug}/commits?per_page=5`, { timeout: 10000, headers }),
-        this.http.get(`https://raw.githubusercontent.com/${slug}/main/package.json`, { timeout: 10000, headers }).catch(() => null),
+        this.http.get(
+          `https://api.github.com/repos/${slug}/commits?sha=${encodeURIComponent(branch)}&per_page=10`,
+          { timeout: 10000, headers }
+        ),
+        this.http
+          .get(`https://raw.githubusercontent.com/${slug}/${encodeURIComponent(branch)}/package.json`, {
+            timeout: 10000,
+            headers,
+          })
+          .catch(() => null),
       ]);
 
-      const remoteCommits = Array.isArray(commitsRes.data) ? commitsRes.data : [];
+      const remoteCommits = Array.isArray(commitsRes.data)
+        ? commitsRes.data
+        : commitsRes.data?.sha
+        ? [commitsRes.data]
+        : [];
+
+      const latestFullCommit = String(remoteCommits[0]?.sha || "").trim().toLowerCase();
+      if (!latestFullCommit) {
+        return {
+          ok: false,
+          hasGitRepo: false,
+          platform: this.platform,
+          currentVersion,
+          branch,
+          repoSlug: slug,
+          error: "Invalid GitHub API response: latest commit SHA is missing.",
+        };
+      }
+
+      const currentFullCommit = resolved.currentFullCommit;
+      const currentCommit = currentFullCommit ? currentFullCommit.slice(0, 7) : "";
+      const latestCommit = latestFullCommit.slice(0, 7);
       const latestVersion = pkgRes?.data?.version || currentVersion;
-      const hasNewerVersion = compareVersions(latestVersion, currentVersion) > 0;
-      const latestSha = remoteCommits[0]?.sha ? remoteCommits[0].sha.slice(0, 7) : "";
-      const mappedCommits = remoteCommits.map((c) => ({
-        hash: (c.sha || "").slice(0, 7),
-        message: String(c.commit?.message || "").split("\n")[0],
-        date: String(c.commit?.author?.date || ""),
-      }));
+
+      // Strictly compare full commit SHAs (never rely on package.json version numbers alone)
+      const upToDate = Boolean(
+        currentFullCommit &&
+          latestFullCommit &&
+          currentFullCommit.toLowerCase() === latestFullCommit.toLowerCase()
+      );
+
+      let mappedCommits = [];
+      if (!upToDate) {
+        if (currentFullCommit) {
+          try {
+            const cmp = await this.http.get(
+              `https://api.github.com/repos/${slug}/compare/${encodeURIComponent(currentFullCommit)}...${encodeURIComponent(latestFullCommit)}`,
+              { timeout: 10000, headers }
+            );
+            if (Array.isArray(cmp?.data?.commits) && cmp.data.commits.length > 0) {
+              mappedCommits = cmp.data.commits
+                .slice()
+                .reverse()
+                .map((c) => ({
+                  hash: (c.sha || "").slice(0, 7),
+                  fullHash: c.sha || "",
+                  message: String(c.commit?.message || "").split("\n")[0],
+                  date: String(c.commit?.author?.date || ""),
+                }));
+            }
+          } catch {}
+        }
+
+        if (mappedCommits.length === 0) {
+          for (const c of remoteCommits) {
+            const sha = String(c.sha || "").toLowerCase();
+            if (currentFullCommit && sha === currentFullCommit) break;
+            mappedCommits.push({
+              hash: sha.slice(0, 7),
+              fullHash: sha,
+              message: String(c.commit?.message || "").split("\n")[0],
+              date: String(c.commit?.author?.date || ""),
+            });
+          }
+        }
+      }
 
       return {
         ok: true,
         source: "github-api",
         hasGitRepo: false,
+        trackingSource: resolved.trackingSource,
         platform: this.platform,
-        upToDate: !hasNewerVersion,
-        branch: "main",
+        upToDate,
+        branch,
         repoSlug: slug,
         currentVersion,
         latestVersion,
-        currentCommit: "",
-        latestCommit: latestSha,
-        commits: hasNewerVersion ? mappedCommits : [],
+        currentCommit,
+        latestCommit,
+        currentFullCommit,
+        latestFullCommit,
+        commits: mappedCommits,
       };
     } catch (err) {
-      console.error(`[UpdateCheck:${this.platform}] Failed:`, err?.message || err);
+      console.error(`[UpdateCheck:${this.platform}] Failed:`, sanitizeError(err));
+      const pkgSlug = pkgMeta?.repoSlug || "";
       return {
         ok: false,
         platform: this.platform,
         currentVersion,
-        error: `Unable to check for updates from GitHub (${sanitizeError(err)}).`,
+        error: formatGithubError(err, pkgSlug),
       };
     }
   }
@@ -376,7 +564,34 @@ class appClient {
         }
       }
 
-      const newHead = await this.git.revparse(["--short", "HEAD"]).catch(() => "");
+      const newFullHead = String(await this.git.revparse(["HEAD"]).catch(() => "")).trim().toLowerCase();
+      const newHead = newFullHead ? newFullHead.slice(0, 7) : "";
+      const targetFull = String(checkResult?.latestFullCommit || "").trim().toLowerCase();
+      if (targetFull && newFullHead && newFullHead !== targetFull) {
+        return {
+          ok: false,
+          updated: false,
+          restarting: false,
+          platform: this.platform,
+          error: `Post-pull HEAD (${newHead}) does not match expected commit (${targetFull.slice(0, 7)}).`,
+          message: `*_Update verification failed on ${this.platform}:_* _Local commit (${newHead}) did not advance to ${targetFull.slice(0, 7)}._`,
+        };
+      }
+
+      if (newFullHead) {
+        const pkgAfter = this.readPackageMeta();
+        writeVersionMetadata(
+          this.cwd,
+          {
+            repository: checkResult?.repoSlug || pkgAfter.repoSlug || "",
+            branch,
+            commit: newFullHead,
+            version: pkgAfter.version,
+          },
+          this.fs
+        );
+      }
+
       const managedByPm2 = this.hasPm2Supervisor();
 
       if (this.platform === "TERMUX" && !managedByPm2) {
@@ -386,6 +601,7 @@ class appClient {
           restarting: false,
           platform: this.platform,
           newCommit: newHead,
+          newFullCommit: newFullHead,
           message:
             `*_Bot updated successfully on Termux!_* (${newHead || "latest"})\n\n` +
             `_Please restart the bot in Termux to apply changes:_\n` +
@@ -399,6 +615,7 @@ class appClient {
         restarting: true,
         platform: this.platform,
         newCommit: newHead,
+        newFullCommit: newFullHead,
         message: `*_Bot updated successfully on ${this.platform}!_* (${newHead || "latest"})\n_Restarting bot process..._`,
       };
     } catch (err) {
@@ -414,6 +631,147 @@ class appClient {
         error: sanitizeError(err),
         message: `*_Update failed on ${this.platform}:_* ${sanitizeError(err)}`,
       };
+    }
+  }
+
+  async applyZipUpdate(checkResult) {
+    if (!this.isDirectoryWritable()) {
+      return {
+        ok: false,
+        updated: false,
+        restarting: false,
+        platform: this.platform,
+        message:
+          `*_Update failed (${this.platform})_*\n\n` +
+          `_The bot directory is read-only and cannot modify source files._`,
+      };
+    }
+
+    const pkgMeta = this.readPackageMeta();
+    const resolved = await this.resolveNonGitTarget(pkgMeta);
+    const slug = checkResult?.repoSlug || resolved.repoSlug;
+    const branch = checkResult?.branch || resolved.branch || "main";
+    const targetFullCommit = String(checkResult?.latestFullCommit || "").trim().toLowerCase();
+
+    if (!slug || !targetFullCommit) {
+      return {
+        ok: false,
+        updated: false,
+        restarting: false,
+        platform: this.platform,
+        error: "Missing GitHub repository or target commit SHA for ZIP update.",
+        message: `*_Update failed on ${this.platform}:_* _Missing repository or target commit SHA._`,
+      };
+    }
+
+    const tempRoot = this.fs.mkdtempSync(path.join(os.tmpdir(), "xbot-zip-update-"));
+    try {
+      const zipUrl = `https://api.github.com/repos/${slug}/zipball/${encodeURIComponent(targetFullCommit)}`;
+      const fallbackZipUrl = `https://github.com/${slug}/archive/${encodeURIComponent(targetFullCommit)}.zip`;
+      const headers = this.getGithubHeaders({ Accept: "application/zip, application/octet-stream, */*" });
+
+      let zipRes;
+      try {
+        zipRes = await this.http.get(zipUrl, {
+          timeout: 60000,
+          responseType: "arraybuffer",
+          maxRedirects: 5,
+          headers,
+        });
+      } catch (primaryErr) {
+        if ([401, 403].includes(primaryErr?.response?.status)) throw primaryErr;
+        zipRes = await this.http.get(fallbackZipUrl, {
+          timeout: 60000,
+          responseType: "arraybuffer",
+          maxRedirects: 5,
+          headers,
+        });
+      }
+
+      const zipBuf = Buffer.isBuffer(zipRes?.data)
+        ? zipRes.data
+        : zipRes?.data instanceof ArrayBuffer || ArrayBuffer.isView(zipRes?.data)
+        ? Buffer.from(zipRes.data)
+        : null;
+
+      const extractedRoot = parseAndExtractZip(zipBuf, tempRoot, this.fs);
+      const applied = applyExtractedSourceWithBackup(extractedRoot, this.cwd, this.fs);
+
+      if (applied.pkgChanged) {
+        try {
+          await this.runCommand("npm install --legacy-peer-deps --no-audit --no-fund");
+        } catch (npmErr) {
+          return {
+            ok: false,
+            updated: false,
+            restarting: false,
+            platform: this.platform,
+            error: sanitizeError(npmErr),
+            message:
+              `*_Source extracted on ${this.platform}, but dependency installation failed:_*\n` +
+              `\`\`\`${sanitizeError(npmErr)}\`\`\`\n` +
+              `_Run \`npm install --legacy-peer-deps\` manually and restart the bot._`,
+          };
+        }
+      }
+
+      const pkgAfter = this.readPackageMeta();
+      writeVersionMetadata(
+        this.cwd,
+        {
+          repository: slug,
+          branch,
+          commit: targetFullCommit,
+          version: pkgAfter.version,
+        },
+        this.fs
+      );
+
+      const newShort = targetFullCommit.slice(0, 7);
+      const managedByPm2 = this.hasPm2Supervisor();
+      if (this.platform === "TERMUX" && !managedByPm2) {
+        return {
+          ok: true,
+          updated: true,
+          restarting: false,
+          platform: this.platform,
+          newCommit: newShort,
+          newFullCommit: targetFullCommit,
+          filesUpdated: applied.filesUpdated,
+          message:
+            `*_Bot updated successfully on Termux!_* (${newShort})\n\n` +
+            `_Applied ${applied.filesUpdated} files while preserving config & session files._\n` +
+            `_Press \`Ctrl+C\`, then run \`npm start\` or \`node index.js\`._`,
+        };
+      }
+
+      return {
+        ok: true,
+        updated: true,
+        restarting: true,
+        platform: this.platform,
+        newCommit: newShort,
+        newFullCommit: targetFullCommit,
+        filesUpdated: applied.filesUpdated,
+        message:
+          `*_Bot updated successfully on ${this.platform}!_* (${newShort})\n` +
+          `_Applied ${applied.filesUpdated} files while preserving configuration & session data. Restarting bot process..._`,
+      };
+    } catch (err) {
+      console.error(`[ZipUpdate:${this.platform}] Failed:`, sanitizeError(err));
+      const msg = err?.response ? formatGithubError(err, slug, branch) : sanitizeError(err);
+      return {
+        ok: false,
+        updated: false,
+        restarting: false,
+        platform: this.platform,
+        error: msg,
+        message: `*_Update failed on ${this.platform}:_* ${msg}`,
+      };
+    } finally {
+      try {
+        this.fs.rmSync(tempRoot, { recursive: true, force: true });
+      } catch {}
     }
   }
 
@@ -439,8 +797,13 @@ class appClient {
       case "CODESPACES":
       case "REPLIT":
       case "CODESANDBOX":
-      case "AWS":
-        return await this.applyLocalGitUpdate(checkResult);
+      case "AWS": {
+        const isRepo = checkResult?.hasGitRepo ?? (await this.git.checkIsRepo().catch(() => false));
+        if (isRepo) {
+          return await this.applyLocalGitUpdate(checkResult);
+        }
+        return await this.applyZipUpdate(checkResult);
+      }
 
       case "KOYEB": {
         if (!this.config.KOYEB_API_KEY || (!this.config.KOYEB_SERVICE_NAME && !this.env.KOYEB_SERVICE_NAME && !this.env.KOYEB_SERVICE_ID)) {

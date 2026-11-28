@@ -40,3 +40,5 @@ media/chatbot_settings.json
 media/chatbot_status.json
 temp_*
 *.tmp
+.xbot-version.json
+temp_update_*
